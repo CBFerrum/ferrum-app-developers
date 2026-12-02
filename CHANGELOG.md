@@ -1,5 +1,31 @@
 # Changelog
 
+## 0.5.1
+
+Needs the platform with agents (Ferrum AG-3: `agents.open` in `/api/meta`). No database change. Interface rebuilt.
+
+- **The agents card tells the truth.** An agent is its own identity: it signs in with its own key or the consent a person
+  gives an assistant, acts with the rights it is given and never more than its owner's, and can be paused or revoked.
+  The card says so where the workspace has opened agents, and says they are not open where it has not. The Keys page
+  says a person's own key does not open the agents' address. There is no link to a page of agents yet: it follows the
+  Frontend's.
+
+## 0.5.0
+
+Needs the same platform as 0.2.0. No database change. Interface rebuilt.
+
+- **Narrow a key.** The Keys page takes the networks a key works from and, behind "Only some records", the record types
+  and what the key may do to each (read, write, create, delete, submit, cancel, export, import), written as the platform
+  reads a records scope. The list says what each key reaches and where it works from. The platform checks both again and
+  never gives a key more than its maker has.
+- **Operations on a type.** An operation with no record (`/api/v1/{Entity}/_actions/{action}`) is tried like any change:
+  asked first, sent once with its key, to its own address; one that reaches outside is not offered.
+- **A made key's secret stays in the page.** The create call's result is no longer held by the query cache; the secret
+  leaves the page when it is dismissed (new button), when another key is made, when a key is revoked and when the page is
+  left. A test searches every table of the database for a made key's text and finds none; another shows the scan notices a
+  table that holds it.
+- The versions test also compares the changelog's newest release (DEV-D8).
+
 ## 0.4.0
 
 Needs the same platform as 0.2.0. No database change. Interface rebuilt.

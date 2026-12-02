@@ -63,6 +63,28 @@ describe("code samples", () => {
   });
 });
 
+describe("the agents card", () => {
+  it("follows agents.open", async () => {
+    answers["/api/meta"] = { entities: [], agents: { open: true } };
+    let o = await open("/");
+    expect(o.host.textContent).toContain("/mcp");
+    expect(o.host.textContent).toContain("its own identity");
+    expect(o.host.textContent).not.toContain("not open in this workspace");
+    await o.close();
+    answers["/api/meta"] = { entities: [], agents: { open: false } };
+    o = await open("/");
+    expect(o.host.textContent).toContain("Agents are not open in this workspace yet");
+    expect(o.host.textContent).not.toContain("its own identity");
+    await o.close();
+  });
+  it("says it too when the platform says nothing of agents", async () => {
+    answers["/api/meta"] = { entities: [] };
+    const { host, close } = await open("/");
+    expect(host.textContent).toContain("Agents are not open in this workspace yet");
+    await close();
+  });
+});
+
 describe("your keys", () => {
   it("an expired key says so", async () => {
     const { host, close } = await open("/keys");

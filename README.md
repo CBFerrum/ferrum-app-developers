@@ -7,7 +7,7 @@
 
 <br>
 
-[![Version](https://img.shields.io/badge/version-0.4.0-0f766e?style=flat-square)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-0.5.1-0f766e?style=flat-square)](CHANGELOG.md)
 [![Licence: AGPL-3.0](https://img.shields.io/badge/licence-AGPL--3.0-blue?style=flat-square)](LICENSE)
 [![Ferrum platform](https://img.shields.io/badge/runs%20on-Ferrum-2f5bea?style=flat-square)](https://github.com/CBFerrum/Ferrum)
 ![Rust](https://img.shields.io/badge/Rust-server-b7410e?style=flat-square&logo=rust)
@@ -27,24 +27,24 @@ The Developer Hub is where someone who writes code against a workspace begins. I
 
 - 📖 **The reference is your workspace's.** It is read from the workspace's own OpenAPI document, built from its metadata, so a record type you added in Studio is in it at once.
 - 🔒 **It shows what you may see.** The hub has no records and reads everything as you. A person without rights on a record type does not see its operations.
-- 🔑 **A key is you, in a script.** A key acts with its maker's rights and no more, until it expires or is revoked. It is shown once.
+- 🔑 **A key is you, in a script.** A key acts with its maker's rights and no more, until it expires or is revoked; it can be narrowed to the networks it works from and the records and things it may do. It is shown once, in the page only.
 - 💻 **Code to copy.** Every operation in curl, JavaScript and Python, with the values you filled in and the headers the API wants.
 - 🧪 **Try it without leaving the page.** Fill the parameters, press Send, and see the answer as you would get it. A change is asked first and runs for real, as you, as the record's own screen would run it.
 - 📣 **Events are listed.** Each record type's topics are on one page, with what a delivery carries, so a webhook or a service app can name them.
-- 🤖 **AI agents are first-class.** The overview points to the Model Context Protocol endpoint, where an agent signs in with OAuth or a key and acts with your rights.
+- 🤖 **AI agents are first-class.** Where the workspace has opened agents, the overview points to the Model Context Protocol endpoint and says what an agent is: its own identity, with its own key or the consent you give an assistant, acting with the rights you give it and never more than yours; where they are not open it says so.
 - 🧩 **Open source, AGPL, no records of its own.** Nothing here can drift from the platform: it only reads the platform's APIs.
 
 ## 🎯 At a glance
 
 | | |
 |---|---|
-| 📦 Version | `0.4.0` |
+| 📦 Version | `0.5.1` |
 | 🧱 Kind | Own interface at `/developers/`, embedded in a crate that has no packages, hooks, reports or upkeep |
 | 🗃️ What it adds | No entities, no roles, no reports, no print formats, no menus of records, no upkeep |
 | 🔗 Depends on | Ferrum `>=0.4.0, <0.5` |
 | 🤝 Works with | Every app: it documents whatever records the workspace has |
 | 🌍 Languages | English, Arabic and Hindi (translated by a model, to be reviewed by native speakers) |
-| 🧪 Tests | 3 Rust tests (one against a real PostgreSQL), 22 interface tests (ten mount the real route table) |
+| 🧪 Tests | 3 Rust tests (one against a real PostgreSQL), 40 interface tests (24 mount the real route table) |
 | 📄 Licence | AGPL-3.0-only |
 
 ## 📸 Screenshots
@@ -89,7 +89,7 @@ The Developer Hub is where someone who writes code against a workspace begins. I
 Four tabs run along the top (Overview, API reference, Events, Your keys). The address is the tab, so a page can be linked to and reloaded.
 
 - **The REST API.** Every record you may see is at `{origin}/api/v1/{Entity}`, with a key or your session. A `curl` sample with your workspace's own address in it has a Copy button.
-- **For AI agents.** The same records and actions are on the Model Context Protocol at `{origin}/mcp`. An agent signs in with OAuth or a key and acts with your rights.
+- **For AI agents.** Read from the platform's `agents.open`: when agents are open, the same records and actions are on the Model Context Protocol at `{origin}/mcp`, and the card says an agent is its own identity (its own key, or the consent you give an assistant), narrowed to the rights you give it and never more than yours, and that you can pause or revoke it; when they are not, it says so. The Keys page says a person's own key does not open that address.
 - **Events.** What changed, as webhooks signed with a secret (`X-Ferrum-Signature`), or sent to an app that runs on your own servers. An administrator also sees a link to Webhooks in Administration.
 - **Apps of your own.** A metadata app, a sandboxed WebAssembly plugin, or a service on your servers (`runtime: service`). The SDK, `ferrum-sdk`, and its CLI build, sign and publish them to a store.
 - **Your keys.** A pointer to the keys page, with a reminder that a key acts as you.
@@ -103,6 +103,7 @@ Four tabs run along the top (Overview, API reference, Events, Your keys). The ad
 - **Code samples.** Each operation shows its request in curl, JavaScript (`fetch`) or Python (`requests`), chosen by a tab, with a Copy button. The sample is built from the same request the page would send: the values filled in so far, path and query encoded, the key read from the `FERRUM_KEY` environment variable (never written in), an `Idempotency-Key` on a create, an update or an action, `If-Match` on what changes a record, and for a body the required fields a caller writes, each a placeholder of its type (secrets left for you to type).
 - **Try a read.** For GET operations, fill the path and query parameters and press Send. The request goes from your session, so you get the answer you would get. Send waits until every path parameter has a value, the request path is shown as it will go, and long answers are cut at 20,000 characters.
 - **Try a change.** A create, an update, or an action whose contract says it changes records only inside the workspace (`transactional_action`, `query`, `pure`) can be sent from here. Its body starts as the required fields to fill (an action's required parameters; a secret one is never filled in) and an update has a field for the record's version (`If-Match`). Send asks first, naming the operation, the record, the action's own warning and that it is real, then sends it once, as you, through the same route the record screens use, with an `Idempotency-Key`: the same request sent again keeps its key, so it is done once; any change to it makes a new one. A body that is not JSON is refused before anything is asked. The body lives only in the page, never in the browser's storage.
+- **Operations on a type.** An operation that has no record (`/api/v1/{Entity}/_actions/{action}`) is tried the same way: asked first, sent once with its key, to its own address.
 - **What is not run from here.** A delete, a submit, a cancel, an amend, and an action that reaches outside the workspace (`external_effect`) or says nothing of what it does: the page says to use the record's own screen. The record screens ask no more than a plain confirmation, so nothing here asks for less.
 - **Honest states.** Loading shows skeletons; a refusal (403) shows as denied, no connection as offline, and anything else as failed with a retry; no match offers to clear the search.
 
@@ -116,8 +117,9 @@ Four tabs run along the top (Overview, API reference, Events, Your keys). The ad
 ### 🔑 Your keys
 
 - **Make a key.** Name it ("Nightly export"), choose when it expires (30 days, 90 days, a year, or never; 90 is the default) and press Make the key.
-- **Shown once.** The secret appears with a Copy button and the line "Copy it now: it is not shown again." It leaves the page when anything is revoked.
-- **Your list.** Each live key shows its name, its prefix, a scope badge if it has one, when it was made, when it was last used and when it expires. A key past its expiry says Expired; it stays listed until it is revoked.
+- **Narrow it.** Name the networks it works from (`10.0.0.0/8, 2001:db8::/32`: from anywhere else the platform refuses it), and tick "Only some records" to choose the record types and what the key may do to each (read, write, create, delete, submit, cancel, export, import). It never reaches more than its maker does; the platform checks both again.
+- **Shown once.** The secret appears with a Copy button and the line "Copy it now: it is not shown again." It is held in the page's own state only: not in the query cache, the address, a message or the browser's storage, and it leaves the page when it is dismissed, when another key is made, when anything is revoked and when the page is left. A test makes a key and searches every table of the database for its text: it is in none.
+- **Your list.** Each live key shows its name, its prefix, what it reaches (the types and verbs of a records key, or `dav`) and the networks it works from, when it was made, when it was last used and when it expires. A key past its expiry says Expired; it stays listed until it is revoked.
 - **Revoke.** A confirmation says whatever uses the key stops working at once. Revoked keys leave the list.
 - **Rights, tested.** A test shows that a key acts as its maker (an administrator's key writes customers), that a key made by a person with no rights on customers has none either, that keys are made for oneself only, and that a revoked key stops at once.
 
@@ -216,6 +218,8 @@ Notes: the platform's keys can carry a scope and the hub shows it, but the hub m
 
 ### ✅ Recently shipped
 
+- [x] **0.5.1** The agents card follows what the platform says (`agents.open`) and says what an agent now is: its own identity, not you.
+- [x] **0.5.0** A key can be narrowed to networks and records; operations on a type can be tried; the key's secret is held in the page only, and a test finds it in no table.
 - [x] **0.4.0** Try a change from the reference: asked first, real, once.
 - [x] **0.3.0** Code samples in curl, JavaScript and Python for every operation.
 - [x] **0.2.1** A record can be tried by its id; the Events page names `opened` and `transitioned`; an expired key says so; one version everywhere.

@@ -39,7 +39,7 @@ const settle = async () => {
 };
 
 /** Mounts the route table at `path`; the caller unmounts with the returned `close`. */
-export async function open(path: string): Promise<{ host: HTMLElement; close: () => Promise<void> }> {
+export async function open(path: string): Promise<{ host: HTMLElement; close: () => Promise<void>; qc: QueryClient; router: ReturnType<typeof createMemoryRouter> }> {
   const host = document.createElement("div");
   document.body.append(host);
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -55,6 +55,8 @@ export async function open(path: string): Promise<{ host: HTMLElement; close: ()
   await settle();
   return {
     host,
+    qc,
+    router,
     close: async () => {
       await act(async () => root.unmount());
       host.remove();

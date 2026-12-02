@@ -33,6 +33,8 @@ const spec = {
     "/api/v1/Customer/{id}/actions/block": { post: { tags: ["Customer"], summary: "Block", parameters: [{ name: "id", in: "path", required: true }] } },
     "/api/v1/Customer/{id}/actions/sync": { post: { tags: ["Customer"], summary: "Send to the bank", parameters: [{ name: "id", in: "path", required: true }] } },
     "/api/v1/Customer/{id}/actions/legacy": { post: { tags: ["Customer"], summary: "Legacy", parameters: [{ name: "id", in: "path", required: true }] } },
+    "/api/v1/Customer/_actions/import_batch": { post: { tags: ["Customer"], summary: "Import a batch", requestBody: { content: { "application/json": { schema: { type: "object", properties: { file: { type: "string" } }, required: ["file"] } } } } } },
+    "/api/v1/Customer/_actions/push_all": { post: { tags: ["Customer"], summary: "Push everything" } },
     "/api/v1/SalesInvoice/{id}/submit": { post: { tags: ["SalesInvoice"], parameters: [{ name: "id", in: "path", required: true }] } },
   },
   components: { schemas: { Customer: { type: "object", properties: { customer_name: { type: "string" } }, required: ["customer_name"] } } },
@@ -43,6 +45,8 @@ const meta = {
     { name: "block", label: "Block", confirm: "Blocked customers cannot be invoiced.", params: [{ name: "reason", label: "Reason", type: "data", required: true }, { name: "pin", label: "PIN", type: "data", required: true, secret: true }], contract: { effect: "transactional_action" } },
     { name: "sync", label: "Send to the bank", contract: { effect: "external_effect" } },
     { name: "legacy", label: "Legacy" },
+    { name: "import_batch", label: "Import a batch", collection: true, params: [{ name: "file", label: "File", type: "data", required: true }], contract: { effect: "transactional_action" } },
+    { name: "push_all", label: "Push everything", collection: true, contract: { effect: "external_effect" } },
   ],
 };
 const ID = "0193a1b2-0000-7000-8000-000000000001";
@@ -75,6 +79,29 @@ describe("trying a change", () => {
     expect(message).toContain("This is real");
     expect(message).toContain("Blocked customers cannot be invoiced.");
     expect(changes()).toEqual([]);
+    await close();
+  });
+
+  it("an operation on the type, with no record, is asked first and sent to its own address", async () => {
+    answers["/api/v1/Customer/_actions/import_batch"] = { imported: 3 };
+    const { host, close } = await open("/reference");
+    await opRow(host, "/api/v1/Customer/_actions/import_batch");
+    expect(host.querySelector(".hub-op-body form input")).toBeNull();
+    await type(body(host), '{"file": "batch-1"}');
+    await click(button(host, "Send"));
+    expect(confirm.asked[0].title).toContain("Import a batch");
+    expect(confirm.asked[0].message).toContain("runs on Customer");
+    const [sent] = changes();
+    expect([sent.method, sent.path, JSON.parse(sent.body ?? "null")]).toEqual(["POST", "/api/v1/Customer/_actions/import_batch", { file: "batch-1" }]);
+    expect(sent.headers["idempotency-key"]).toMatch(/.{8,}/);
+    await close();
+  });
+
+  it("an operation on the type that reaches outside is not offered", async () => {
+    const { host, close } = await open("/reference");
+    await opRow(host, "/api/v1/Customer/_actions/push_all");
+    expect(host.querySelector(".hub-op-body form")).toBeNull();
+    expect(host.querySelector(".hub-op-body")?.textContent).toContain("record's own screen");
     await close();
   });
 

@@ -57,6 +57,21 @@ async fn scenario() {
     assert!(matches!(k.get(&by_their_key, "Customer", id, false).await, Err(Error::Forbidden(_) | Error::NotFound(_))), "no more than their rights");
     assert!(k.create_api_key(&clerk, admin.user, "Not mine", None, None).await.is_err(), "keys are made for oneself");
 
+    // ── the key's text is kept nowhere: not in a record, an event, an audit entry, a job, a log row ──
+    // (the platform keeps its SHA-256 only). Every table of the database, every column, as text.
+    let secret = key.rsplit('_').next().unwrap().to_string();
+    assert!(secret.len() >= 40, "the secret part of fk_<prefix>_<secret>");
+    assert_eq!(tables_holding(&k, &secret).await, Vec::<String>::new(), "the key's secret is in no table");
+    assert_eq!(tables_holding(&k, &key).await, Vec::<String>::new(), "the key's text is in no table");
+    // A refused key's answer does not repeat what was sent either.
+    let refused = k.verify_api_key(&format!("fk_wrongprefx_{secret}")).await.unwrap_err().to_string();
+    assert!(!refused.contains(&secret), "an error never carries the secret: {refused}");
+    // The scan notices: a row that holds the text is found, in the table that holds it.
+    sqlx::raw_sql("create table scan_probe (note text)").execute(&db_pool(&k)).await.unwrap();
+    sqlx::query("insert into scan_probe values ($1)").bind(format!("note: {secret}")).execute(&db_pool(&k)).await.unwrap();
+    assert_eq!(tables_holding(&k, &secret).await, ["scan_probe"], "the scan finds a table that holds it");
+    sqlx::raw_sql("drop table scan_probe").execute(&db_pool(&k)).await.unwrap();
+
     // ── revoked, it stops at once ──
     k.revoke_api_key(&admin, key_id).await.unwrap();
     assert!(k.verify_api_key(&key).await.is_err());
@@ -75,4 +90,30 @@ async fn scenario() {
         k.events(&admin).iter().filter(|e| e["entity"] == "Customer").filter_map(|e| e["topic"].as_str().map(str::to_string)).collect();
     listed.sort();
     assert_eq!(listed, ["Customer.created", "Customer.deleted", "Customer.opened", "Customer.updated"]);
+}
+
+fn db_pool(k: &Kernel) -> sqlx::PgPool {
+    k.db.pool.clone()
+}
+
+/// The tables with a row that holds `needle` anywhere in it (the row as text: every column, a JSON document's keys
+/// and values included), read past the row rules as the cluster's own jobs read.
+async fn tables_holding(k: &Kernel, needle: &str) -> Vec<String> {
+    let mut tx = k.db.system_tx().await.unwrap();
+    let tables: Vec<String> =
+        sqlx::query_scalar("select table_name::text from information_schema.tables where table_schema = 'public' and table_type = 'BASE TABLE' order by 1")
+            .fetch_all(&mut *tx)
+            .await
+            .unwrap();
+    let mut found = Vec::new();
+    for t in tables {
+        // The table's name is one the database itself listed above, quoted: audited, so wrapped.
+        let sql = sqlx::AssertSqlSafe(format!("select count(*) from \"{t}\" x where strpos(x::text, $1) > 0"));
+        let n: i64 = sqlx::query_scalar(sql).bind(needle).fetch_one(&mut *tx).await.unwrap();
+        if n > 0 {
+            found.push(t);
+        }
+    }
+    tx.commit().await.unwrap();
+    found
 }

@@ -50,10 +50,12 @@ mod tests {
     }
 
     #[test]
-    fn the_versions_agree() {
+    fn the_manifest_readme_and_crate_versions_agree() {
         let v = ferrum_apps::AppManifest::parse(MANIFEST).expect("app.yaml").version.to_string();
         assert_eq!(env!("CARGO_PKG_VERSION"), v, "Cargo.toml and app.yaml");
         let readme = include_str!("../README.md");
         assert!(readme.contains(&format!("version-{v}-")) && readme.contains(&format!("| `{v}` |")), "README's badge and At a glance say {v}");
+        let latest = include_str!("../CHANGELOG.md").lines().find_map(|l| l.strip_prefix("## ")).unwrap_or_default().trim().to_string();
+        assert_eq!(latest, v, "CHANGELOG's newest release is {v}");
     }
 }

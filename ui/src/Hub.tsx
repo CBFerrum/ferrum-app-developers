@@ -8,6 +8,7 @@ import { NavLink, useLocation, useNavigate, useSearchParams } from "react-router
 import { ApiError, api, bootstrap, errorMessage, formatDateTime, newKey, request, t, isolate } from "@ferrum/client";
 import { Badge, Button, confirmDialog, Field, ListSkeleton, StatePanel, TableSkeleton, TabPanel, Tabs, toast, placed } from "@ferrum/kit";
 import { operations, requestPath, search, topics, type Operation } from "./openapi";
+import { networksOf, recordsScope, scopeGrants, VERBS, type Grants } from "./keys";
 import { LANGS, sample, sampleRequest, skeleton, type Lang } from "./samples";
 
 // The hub's four pages, as the kit's tabs: the address is the tab, so a page can be linked to and reloaded.
@@ -95,6 +96,8 @@ function Samples({ op, values }: { op: Operation; values: Record<string, string>
 export function Overview() {
   const origin = typeof location === "undefined" ? "" : location.origin;
   const admin = bootstrap()?.person?.admin ?? false;
+  // Whether this workspace lets AI assistants connect as agents (`agents.open`, the platform's `/api/meta`).
+  const meta = useQuery({ queryKey: ["meta-index"], queryFn: ({ signal }) => api.get<MetaIndex>("/api/meta", undefined, signal) });
   return (
     <Page sub={t("Everything here is this workspace's: its API follows its records and your rights, and so does everything built on it.")}>
       <div className="hub-grid">
@@ -105,9 +108,21 @@ export function Overview() {
           <CodeBlock text={sample(sampleRequest(FIRST, { limit: "5" }), "curl", origin)} />
         </Card>
         <Card title={t("For AI agents")}>
-          <p>
-            {t("The same records and actions over the Model Context Protocol, at")} <Code>{t("{origin}/mcp", { origin })}</Code>{t(": an agent signs in with OAuth or a key, and acts with your rights.")}
-          </p>
+          {meta.isPending ? (
+            <ListSkeleton />
+          ) : meta.isError ? (
+            <Failed error={meta.error} onRetry={() => void meta.refetch()} />
+          ) : meta.data.agents?.open ? (
+            <>
+              <p>
+                {t("The same records and actions over the Model Context Protocol, at")} <Code>{t("{origin}/mcp", { origin })}</Code>.
+              </p>
+              <p className="muted">{t("An agent is its own identity, not you: it signs in with its own key or the consent you give an assistant, acts with the rights you give it and never more than yours, and you can pause or revoke it.")}</p>
+              <p className="muted">{t("If you may not make agents, your workspace's administrators connect them.")}</p>
+            </>
+          ) : (
+            <p>{t("Agents are not open in this workspace yet. When they are, the Model Context Protocol is at")} <Code>{t("{origin}/mcp", { origin })}</Code>.</p>
+          )}
         </Card>
         <Card title={t("Events")}>
           <p>
@@ -124,7 +139,7 @@ export function Overview() {
           </a>
         </Card>
         <Card title={t("Your keys")}>
-          <p>{t("A key acts as you, with your rights, until it expires or you revoke it.")}</p>
+          <p>{t("A key acts as you, with your rights, until it expires or you revoke it. It does not open the agents' address: an agent has its own key.")}</p>
           <NavLink to="/keys">{t("Manage your keys")}</NavLink>
         </Card>
       </div>
@@ -152,7 +167,7 @@ interface ActionMeta {
 // from here: the record's own screen does it, with what it shows first.
 const INSIDE = new Set(["transactional_action", "query", "pure"]);
 
-type Kind = { kind: "read" } | { kind: "create" | "update"; entity: string } | { kind: "action"; entity: string; action: string } | { kind: "elsewhere" };
+type Kind = { kind: "read" } | { kind: "create" | "update"; entity: string } | { kind: "action"; entity: string; action: string; collection?: boolean } | { kind: "elsewhere" };
 
 function kindOf(op: Operation): Kind {
   if (!op.path.startsWith("/api/")) return { kind: "elsewhere" };
@@ -162,6 +177,8 @@ function kindOf(op: Operation): Kind {
   if (op.method === "POST" && id === undefined) return { kind: "create", entity };
   if (op.method === "PATCH" && id && actions === undefined) return { kind: "update", entity };
   if (op.method === "POST" && actions === "actions" && action) return { kind: "action", entity, action };
+  // An operation on the type, with no record: `/api/v1/{Entity}/_actions/{action}`.
+  if (op.method === "POST" && id === "_actions" && actions) return { kind: "action", entity, action: actions, collection: true };
   return { kind: "elsewhere" };
 }
 
@@ -217,7 +234,9 @@ function TryForm({ op, values, setValues, kind, action, body: start }: { op: Ope
       const real =
         kind.kind === "create"
           ? t("This is real: it makes a {entity} in this workspace, as you, as its own screen would.", { entity })
-          : t("This is real: it changes {entity} {id} in this workspace, as you, as its own screen would.", { entity, id: values.id ?? "" });
+          : kind.kind === "action" && kind.collection
+            ? t("This is real: it runs on {entity} in this workspace, as you, as its own screen would.", { entity })
+            : t("This is real: it changes {entity} {id} in this workspace, as you, as its own screen would.", { entity, id: values.id ?? "" });
       const title = action?.label ?? (op.summary || `${op.method} ${op.path}`);
       if (!(await confirmDialog({ title, message: action?.confirm ? `${real} ${action.confirm}` : real, confirmLabel: t("Run it") }))) return;
     }
@@ -373,6 +392,11 @@ export function Reference() {
 
 // ── events ──
 
+interface MetaIndex {
+  entities: EntityMeta[];
+  agents?: { open?: boolean };
+}
+
 interface EntityMeta {
   name: string;
   label: string;
@@ -431,6 +455,27 @@ interface Key {
   revoked_at: string | null;
   last_used_at: string | null;
   scope: string | null;
+  networks?: string[];
+}
+
+/** What a key reaches, in words, for the list: a records key names its types and verbs. */
+function Reach({ k }: { k: Key }) {
+  const { word, grants } = scopeGrants(k.scope);
+  return (
+    <>
+      {word && <Badge>{isolate(word)}</Badge>}
+      {grants && (
+        <span className="muted text-sm">
+          {t("Only")} {grants.map(([entity, verbs]) => `${entity} (${verbs.join(", ")})`).join("; ")}
+        </span>
+      )}
+      {!!k.networks?.length && (
+        <span className="muted text-sm">
+          {t("From")} <span className="mono">{isolate(k.networks.join(", "))}</span>
+        </span>
+      )}
+    </>
+  );
 }
 
 export function Keys() {
@@ -438,15 +483,29 @@ export function Keys() {
   const keys = useQuery({ queryKey: ["keys"], queryFn: ({ signal }) => api.get<{ keys: Key[] }>("/api/auth/api_keys", undefined, signal) });
   const [name, setName] = useState("");
   const [days, setDays] = useState("90");
+  const [networks, setNetworks] = useState("");
+  // Some records only: the type and what the key may do to it. Empty (and off): the whole API, as its owner.
+  const [narrow, setNarrow] = useState(false);
+  const [grants, setGrants] = useState<Grants>({});
+  // The key just made: in this page's state and nowhere else (not the query cache, the address, a toast or the
+  // browser's storage), until it is dismissed, another is made or revoked, or the page is left.
   const [made, setMade] = useState<string | null>(null);
+  const meta = useQuery({ queryKey: ["meta-index"], queryFn: ({ signal }) => api.get<{ entities: EntityMeta[] }>("/api/meta", undefined, signal), enabled: narrow });
+  const scope = narrow ? recordsScope(grants) : null;
   const create = useMutation({
-    mutationFn: () =>
-      api.post<{ key: string }>("/api/auth/api_keys", {
+    gcTime: 0,
+    // The answer's key goes to the page's state here, so the mutation's own result (which the cache keeps) holds none.
+    mutationFn: async () => {
+      setMade(null);
+      const r = await api.post<{ key: string }>("/api/auth/api_keys", {
         name: name.trim(),
         expires_at: days ? new Date(Date.now() + Number(days) * 86_400_000).toISOString() : null,
-      }),
-    onSuccess: (r) => {
+        ...(scope ? { scope } : {}),
+        ...(networksOf(networks).length ? { networks: networksOf(networks) } : {}),
+      });
       setMade(r.key);
+    },
+    onSuccess: () => {
       setName("");
       void qc.invalidateQueries({ queryKey: ["keys"] });
     },
@@ -467,6 +526,9 @@ export function Keys() {
   const live = (keys.data?.keys ?? []).filter((k) => !k.revoked_at);
   // An expired key stays listed (revoking it is still allowed) but says it no longer works.
   const expired = (k: Key) => !!k.expires_at && Date.parse(k.expires_at) <= Date.now();
+  const types = (meta.data?.entities ?? []).filter((e) => e.kind !== "child");
+  const toggle = (entity: string, verb: string) =>
+    setGrants((g) => ({ ...g, [entity]: (g[entity] ?? []).includes(verb) ? (g[entity] ?? []).filter((v) => v !== verb) : [...(g[entity] ?? []), verb] }));
   return (
     <Page>
       <form
@@ -492,9 +554,50 @@ export function Keys() {
                 <option value="">{t("never")}</option>
               </select>
             </Field>
+            <Field label={t("Works only from these networks (none: from anywhere)")} htmlFor="key-networks">
+              <input id="key-networks" className="input mono" value={networks} onChange={(e) => setNetworks(e.target.value)} placeholder="10.0.0.0/8, 2001:db8::/32" />
+            </Field>
           </div>
+          <label className="row">
+            <input type="checkbox" checked={narrow} onChange={(e) => setNarrow(e.target.checked)} /> {t("Only some records, and only some things done to them")}
+          </label>
+          {narrow && (
+            <fieldset className="stack hub-grants">
+              <legend className="muted">{t("It never reaches more than you do: what you may not do stays refused.")}</legend>
+              {meta.isPending ? (
+                <ListSkeleton />
+              ) : meta.isError ? (
+                <Failed error={meta.error} onRetry={() => void meta.refetch()} />
+              ) : (
+                <div className="table-wrap" role="region" aria-label={t("What the key may do")} tabIndex={0}>
+                  <table className="table">
+                    <thead>
+                      <tr>
+                        <th>{t("Record type")}</th>
+                        {VERBS.map((v) => (
+                          <th key={v}>{isolate(v)}</th>
+                        ))}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {types.map((e) => (
+                        <tr key={e.name}>
+                          <td>{isolate(e.label)}</td>
+                          {VERBS.map((v) => (
+                            <td key={v}>
+                              <input type="checkbox" aria-label={`${e.label}: ${v}`} checked={(grants[e.name] ?? []).includes(v)} onChange={() => toggle(e.name, v)} />
+                            </td>
+                          ))}
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </fieldset>
+          )}
           <div className="row">
-            <Button type="submit" variant="primary" loading={create.isPending} disabled={!name.trim()}>
+            <Button type="submit" variant="primary" loading={create.isPending} disabled={!name.trim() || (narrow && !scope)}>
               {t("Make the key")}
             </Button>
           </div>
@@ -502,6 +605,11 @@ export function Keys() {
             <div className="stack" role="status">
               <span>{t("Copy it now: it is not shown again.")}</span>
               <CodeBlock text={made} />
+              <div className="row">
+                <Button size="sm" onClick={() => setMade(null)}>
+                  {t("I have copied it")}
+                </Button>
+              </div>
             </div>
           )}
         </div>
@@ -528,7 +636,10 @@ export function Keys() {
             {live.map((k) => (
               <tr key={k.id}>
                 <td>
-                  {isolate(k.name)} <span className="mono muted">{isolate(k.prefix)}</span> {k.scope && <Badge>{isolate(k.scope)}</Badge>} {expired(k) && <Badge tone="red">{t("Expired")}</Badge>}
+                  {isolate(k.name)} <span className="mono muted">{isolate(k.prefix)}</span> {expired(k) && <Badge tone="red">{t("Expired")}</Badge>}
+                  <div className="row">
+                    <Reach k={k} />
+                  </div>
                 </td>
                 <td className="nowrap">{isolate(formatDateTime(k.created_at))}</td>
                 <td className="nowrap">{k.last_used_at ? formatDateTime(k.last_used_at) : t("never")}</td>
