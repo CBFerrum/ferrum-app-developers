@@ -149,13 +149,17 @@ describe("the key's secret", () => {
     await close();
   });
 
-  it("goes when another key is made: the new one is shown, never both", async () => {
+  it("goes when another key is asked for, made or refused: never two on the page", async () => {
     const { host, close } = await made();
     await name(host, "Second");
     answers["/api/auth/api_keys"] = (method: string) => (method === "POST" ? { id: "n2", key: "fk_zzzzzzzzzz_second", note: "" } : { keys: [] });
     await click(button(host, "Make the key"));
     expect(host.textContent).toContain("fk_zzzzzzzzzz_second");
     expect(host.textContent).not.toContain(SECRET);
+    await name(host, "Third");
+    answers["/api/auth/api_keys"] = (method: string) => (method === "POST" ? new Response(JSON.stringify({ error: "validation_failed", message: "no" }), { status: 422, headers: { "content-type": "application/json" } }) : { keys: [] });
+    await click(button(host, "Make the key"));
+    expect(host.textContent).not.toContain("fk_zzzzzzzzzz_second");
     await close();
   });
 
