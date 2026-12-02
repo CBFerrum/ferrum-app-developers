@@ -107,8 +107,9 @@ async fn tables_holding(k: &Kernel, needle: &str) -> Vec<String> {
             .unwrap();
     let mut found = Vec::new();
     for t in tables {
-        let n: i64 =
-            sqlx::query_scalar(&format!("select count(*) from \"{t}\" x where strpos(x::text, $1) > 0")).bind(needle).fetch_one(&mut *tx).await.unwrap();
+        // The table's name is one the database itself listed above, quoted: audited, so wrapped.
+        let sql = sqlx::AssertSqlSafe(format!("select count(*) from \"{t}\" x where strpos(x::text, $1) > 0"));
+        let n: i64 = sqlx::query_scalar(sql).bind(needle).fetch_one(&mut *tx).await.unwrap();
         if n > 0 {
             found.push(t);
         }
