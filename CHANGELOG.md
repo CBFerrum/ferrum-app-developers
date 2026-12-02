@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.5.0
+
+Needs the same platform as 0.2.0. No database change. Interface rebuilt.
+
+- **Narrow a key.** The Keys page takes the networks a key works from and, behind "Only some records", the record types
+  and what the key may do to each (read, write, create, delete, submit, cancel, export, import), written as the platform
+  reads a records scope. The list says what each key reaches and where it works from. The platform checks both again and
+  never gives a key more than its maker has.
+- **Operations on a type.** An operation with no record (`/api/v1/{Entity}/_actions/{action}`) is tried like any change:
+  asked first, sent once with its key, to its own address; one that reaches outside is not offered.
+- **A made key's secret stays in the page.** The create call's result is no longer held by the query cache; the secret
+  leaves the page when it is dismissed (new button), when another key is made, when a key is revoked and when the page is
+  left. A test searches every table of the database for a made key's text and finds none; another shows the scan notices a
+  table that holds it.
+- The versions test also compares the changelog's newest release (DEV-D8).
+
 ## 0.4.0
 
 Needs the same platform as 0.2.0. No database change. Interface rebuilt.
