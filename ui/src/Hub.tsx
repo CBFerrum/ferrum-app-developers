@@ -96,6 +96,8 @@ function Samples({ op, values }: { op: Operation; values: Record<string, string>
 export function Overview() {
   const origin = typeof location === "undefined" ? "" : location.origin;
   const admin = bootstrap()?.person?.admin ?? false;
+  // Whether this workspace lets AI assistants connect as agents (`agents.open`, the platform's `/api/meta`).
+  const meta = useQuery({ queryKey: ["meta-index"], queryFn: ({ signal }) => api.get<MetaIndex>("/api/meta", undefined, signal) });
   return (
     <Page sub={t("Everything here is this workspace's: its API follows its records and your rights, and so does everything built on it.")}>
       <div className="hub-grid">
@@ -106,9 +108,21 @@ export function Overview() {
           <CodeBlock text={sample(sampleRequest(FIRST, { limit: "5" }), "curl", origin)} />
         </Card>
         <Card title={t("For AI agents")}>
-          <p>
-            {t("The same records and actions over the Model Context Protocol, at")} <Code>{t("{origin}/mcp", { origin })}</Code>{t(": an agent signs in with OAuth or a key, and acts with your rights.")}
-          </p>
+          {meta.isPending ? (
+            <ListSkeleton />
+          ) : meta.isError ? (
+            <Failed error={meta.error} onRetry={() => void meta.refetch()} />
+          ) : meta.data.agents?.open ? (
+            <>
+              <p>
+                {t("The same records and actions over the Model Context Protocol, at")} <Code>{t("{origin}/mcp", { origin })}</Code>.
+              </p>
+              <p className="muted">{t("An agent is its own identity, not you: it signs in with its own key or the consent you give an assistant, acts with the rights you give it and never more than yours, and you can pause or revoke it.")}</p>
+              <p className="muted">{t("If you may not make agents, your workspace's administrators connect them.")}</p>
+            </>
+          ) : (
+            <p>{t("Agents are not open in this workspace yet. When they are, the Model Context Protocol is at")} <Code>{t("{origin}/mcp", { origin })}</Code>.</p>
+          )}
         </Card>
         <Card title={t("Events")}>
           <p>
@@ -125,7 +139,7 @@ export function Overview() {
           </a>
         </Card>
         <Card title={t("Your keys")}>
-          <p>{t("A key acts as you, with your rights, until it expires or you revoke it.")}</p>
+          <p>{t("A key acts as you, with your rights, until it expires or you revoke it. It does not open the agents' address: an agent has its own key.")}</p>
           <NavLink to="/keys">{t("Manage your keys")}</NavLink>
         </Card>
       </div>
@@ -377,6 +391,11 @@ export function Reference() {
 }
 
 // ── events ──
+
+interface MetaIndex {
+  entities: EntityMeta[];
+  agents?: { open?: boolean };
+}
 
 interface EntityMeta {
   name: string;

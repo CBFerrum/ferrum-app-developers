@@ -7,7 +7,7 @@
 
 <br>
 
-[![Version](https://img.shields.io/badge/version-0.5.0-0f766e?style=flat-square)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-0.5.1-0f766e?style=flat-square)](CHANGELOG.md)
 [![Licence: AGPL-3.0](https://img.shields.io/badge/licence-AGPL--3.0-blue?style=flat-square)](LICENSE)
 [![Ferrum platform](https://img.shields.io/badge/runs%20on-Ferrum-2f5bea?style=flat-square)](https://github.com/CBFerrum/Ferrum)
 ![Rust](https://img.shields.io/badge/Rust-server-b7410e?style=flat-square&logo=rust)
@@ -31,20 +31,20 @@ The Developer Hub is where someone who writes code against a workspace begins. I
 - 💻 **Code to copy.** Every operation in curl, JavaScript and Python, with the values you filled in and the headers the API wants.
 - 🧪 **Try it without leaving the page.** Fill the parameters, press Send, and see the answer as you would get it. A change is asked first and runs for real, as you, as the record's own screen would run it.
 - 📣 **Events are listed.** Each record type's topics are on one page, with what a delivery carries, so a webhook or a service app can name them.
-- 🤖 **AI agents are first-class.** The overview points to the Model Context Protocol endpoint, where an agent signs in with OAuth or a key and acts with your rights.
+- 🤖 **AI agents are first-class.** Where the workspace has opened agents, the overview points to the Model Context Protocol endpoint and says what an agent is: its own identity, with its own key or the consent you give an assistant, acting with the rights you give it and never more than yours; where they are not open it says so.
 - 🧩 **Open source, AGPL, no records of its own.** Nothing here can drift from the platform: it only reads the platform's APIs.
 
 ## 🎯 At a glance
 
 | | |
 |---|---|
-| 📦 Version | `0.5.0` |
+| 📦 Version | `0.5.1` |
 | 🧱 Kind | Own interface at `/developers/`, embedded in a crate that has no packages, hooks, reports or upkeep |
 | 🗃️ What it adds | No entities, no roles, no reports, no print formats, no menus of records, no upkeep |
 | 🔗 Depends on | Ferrum `>=0.4.0, <0.5` |
 | 🤝 Works with | Every app: it documents whatever records the workspace has |
 | 🌍 Languages | English, Arabic and Hindi (translated by a model, to be reviewed by native speakers) |
-| 🧪 Tests | 3 Rust tests (one against a real PostgreSQL), 38 interface tests (22 mount the real route table) |
+| 🧪 Tests | 3 Rust tests (one against a real PostgreSQL), 40 interface tests (24 mount the real route table) |
 | 📄 Licence | AGPL-3.0-only |
 
 ## 📸 Screenshots
@@ -89,7 +89,7 @@ The Developer Hub is where someone who writes code against a workspace begins. I
 Four tabs run along the top (Overview, API reference, Events, Your keys). The address is the tab, so a page can be linked to and reloaded.
 
 - **The REST API.** Every record you may see is at `{origin}/api/v1/{Entity}`, with a key or your session. A `curl` sample with your workspace's own address in it has a Copy button.
-- **For AI agents.** The same records and actions are on the Model Context Protocol at `{origin}/mcp`. An agent signs in with OAuth or a key and acts with your rights.
+- **For AI agents.** Read from the platform's `agents.open`: when agents are open, the same records and actions are on the Model Context Protocol at `{origin}/mcp`, and the card says an agent is its own identity (its own key, or the consent you give an assistant), narrowed to the rights you give it and never more than yours, and that you can pause or revoke it; when they are not, it says so. The Keys page says a person's own key does not open that address.
 - **Events.** What changed, as webhooks signed with a secret (`X-Ferrum-Signature`), or sent to an app that runs on your own servers. An administrator also sees a link to Webhooks in Administration.
 - **Apps of your own.** A metadata app, a sandboxed WebAssembly plugin, or a service on your servers (`runtime: service`). The SDK, `ferrum-sdk`, and its CLI build, sign and publish them to a store.
 - **Your keys.** A pointer to the keys page, with a reminder that a key acts as you.
@@ -218,6 +218,7 @@ Notes: the platform's keys can carry a scope and the hub shows it, but the hub m
 
 ### ✅ Recently shipped
 
+- [x] **0.5.1** The agents card follows what the platform says (`agents.open`) and says what an agent now is: its own identity, not you.
 - [x] **0.5.0** A key can be narrowed to networks and records; operations on a type can be tried; the key's secret is held in the page only, and a test finds it in no table.
 - [x] **0.4.0** Try a change from the reference: asked first, real, once.
 - [x] **0.3.0** Code samples in curl, JavaScript and Python for every operation.

@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.5.1
+
+Needs the platform with agents (Ferrum AG-3: `agents.open` in `/api/meta`). No database change. Interface rebuilt.
+
+- **The agents card tells the truth.** An agent is its own identity: it signs in with its own key or the consent a person
+  gives an assistant, acts with the rights it is given and never more than its owner's, and can be paused or revoked.
+  The card says so where the workspace has opened agents, and says they are not open where it has not. The Keys page
+  says a person's own key does not open the agents' address. There is no link to a page of agents yet: it follows the
+  Frontend's.
+
 ## 0.5.0
 
 Needs the same platform as 0.2.0. No database change. Interface rebuilt.
