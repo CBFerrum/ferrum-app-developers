@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.7.0
+
+Needs the platform with the developer surface (Ferrum API-7: `/api/capabilities/openapi.json`, `?dry_run=1`). No database change. Interface rebuilt.
+
+- **The reference per app and audience.** An app picker and an audience switch (staff, customer apps) read the app's own
+  document, with only what the person may call, each operation's effect and a deprecated mark. An app not open to customer
+  apps says so. Download OpenAPI saves the document that is showing. The Overview names `openapi-typescript`.
+- **Dry run first.** A change of an app's document is tried with `?dry_run=1` (nothing changes, the answer shows what
+  would). Running it for real is offered for exactly that request, asks first and carries a new `Idempotency-Key`. An
+  operation that reaches outside the workspace is only tried as a dry run. A query is run as it is.
+- **TypeScript samples** (a typed `fetch`, types written from the operation's schemas); every change's sample carries its
+  `Idempotency-Key` with the comment to send the same key again to repeat safely.
+- The reference and the trying live in their own files (`Reference.tsx`, `Try.tsx`).
+
 ## 0.6.0
 
 Needs the platform with webhooks a person owns (Ferrum S14-1: `/api/webhooks`). No database change. Interface rebuilt.

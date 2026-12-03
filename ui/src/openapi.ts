@@ -19,6 +19,7 @@ export interface Schema {
   writeOnly?: boolean;
   properties?: Record<string, Schema>;
   required?: string[];
+  items?: Schema;
   $ref?: string;
 }
 
@@ -30,8 +31,14 @@ export interface Operation {
   summary: string;
   parameters: Parameter[];
   body: boolean;
-  /** The JSON body's schema, a `$ref` to the document's components resolved. */
+  /** The JSON body's schema, a `$ref` to the document's components resolved (to a few levels). */
   bodySchema?: Schema;
+  /** The success answer's schema (200 or 201), resolved the same way. */
+  response?: Schema;
+  /** In a per-app document (`/api/capabilities/openapi.json`): the capability's id, its effect and whether it is deprecated. */
+  operationId?: string;
+  effect?: string;
+  deprecated?: boolean;
 }
 
 interface SpecOperation {
@@ -40,9 +47,14 @@ interface SpecOperation {
   operationId?: string;
   parameters?: Parameter[];
   requestBody?: { content?: Record<string, { schema?: Schema }> };
+  responses?: Record<string, { content?: Record<string, { schema?: Schema }> } | undefined>;
+  deprecated?: boolean;
+  "x-ferrum-capability"?: { effect?: string };
 }
 
-interface Spec {
+export interface Spec {
+  /** A per-app document's base (`https://host/api`): its paths are relative to it. */
+  servers?: { url: string }[];
   components?: { schemas?: Record<string, Schema> };
   /** A path item: its methods, and parameters every method of the path shares (a record's `id`). */
   paths?: Record<string, { parameters?: Parameter[] } & Partial<Record<string, SpecOperation | Parameter[]>>>;
@@ -53,8 +65,26 @@ const METHODS = ["get", "post", "put", "patch", "delete"];
 /** Every operation of a document, sorted by tag, then path, then method. */
 export function operations(spec: Spec): Operation[] {
   const out: Operation[] = [];
-  const resolve = (s?: Schema) => (s?.$ref ? spec.components?.schemas?.[s.$ref.replace("#/components/schemas/", "")] : s);
-  for (const [path, item] of Object.entries(spec.paths ?? {})) {
+  const resolve = (s: Schema | undefined, depth = 0): Schema | undefined => {
+    const target = s?.$ref ? spec.components?.schemas?.[s.$ref.replace("#/components/schemas/", "")] : s;
+    if (!target || depth >= 4) return target;
+    const copy: Schema = { ...target };
+    if (target.properties) copy.properties = Object.fromEntries(Object.entries(target.properties).map(([k, v]) => [k, resolve(v, depth + 1) ?? v]));
+    if (target.items) copy.items = resolve(target.items, depth + 1) ?? target.items;
+    return copy;
+  };
+  // A per-app document's paths are relative to its server's address (`/api`); the workspace's own are whole.
+  const base = (() => {
+    const url = spec.servers?.[0]?.url;
+    if (!url) return "";
+    try {
+      return new URL(url, "http://base.invalid").pathname.replace(/\/+$/, "");
+    } catch {
+      return "";
+    }
+  })();
+  for (const [relative, item] of Object.entries(spec.paths ?? {})) {
+    const path = base && !relative.startsWith(`${base}/`) ? `${base}${relative}` : relative;
     const shared = item.parameters ?? [];
     for (const method of METHODS) {
       const op = item[method] as SpecOperation | undefined;
@@ -62,15 +92,20 @@ export function operations(spec: Spec): Operation[] {
       // The operation's own parameter replaces the path item's of the same name and place (OpenAPI 3.1).
       const own = op.parameters ?? [];
       const parameters = [...shared.filter((p) => !own.some((o) => o.name === p.name && o.in === p.in)), ...own];
+      const answer = op.responses?.["200"] ?? op.responses?.["201"];
       out.push({
         id: `${method} ${path}`,
         method: method.toUpperCase(),
         path,
-        tag: op.tags?.[0] ?? "Other",
+        tag: op.tags?.[0] ?? (op.operationId ? (op.operationId.split(".")[1] ?? "Other") : "Other"),
         summary: op.summary ?? "",
         parameters,
         body: op.requestBody !== undefined,
         bodySchema: resolve(op.requestBody?.content?.["application/json"]?.schema),
+        response: resolve(answer?.content?.["application/json"]?.schema),
+        operationId: op.operationId,
+        effect: op["x-ferrum-capability"]?.effect,
+        deprecated: op.deprecated,
       });
     }
   }

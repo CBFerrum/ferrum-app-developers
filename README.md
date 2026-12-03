@@ -7,7 +7,7 @@
 
 <br>
 
-[![Version](https://img.shields.io/badge/version-0.6.0-0f766e?style=flat-square)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-0.7.0-0f766e?style=flat-square)](CHANGELOG.md)
 [![Licence: AGPL-3.0](https://img.shields.io/badge/licence-AGPL--3.0-blue?style=flat-square)](LICENSE)
 [![Ferrum platform](https://img.shields.io/badge/runs%20on-Ferrum-2f5bea?style=flat-square)](https://github.com/CBFerrum/Ferrum)
 ![Rust](https://img.shields.io/badge/Rust-server-b7410e?style=flat-square&logo=rust)
@@ -28,7 +28,7 @@ The Developer Hub is where someone who writes code against a workspace begins. I
 - 📖 **The reference is your workspace's.** It is read from the workspace's own OpenAPI document, built from its metadata, so a record type you added in Studio is in it at once.
 - 🔒 **It shows what you may see.** The hub has no records and reads everything as you. A person without rights on a record type does not see its operations.
 - 🔑 **A key is you, in a script.** A key acts with its maker's rights and no more, until it expires or is revoked; it can be narrowed to the networks it works from and the records and things it may do. It is shown once, in the page only.
-- 💻 **Code to copy.** Every operation in curl, JavaScript and Python, with the values you filled in and the headers the API wants.
+- 💻 **Code to copy.** Every operation in curl, JavaScript, TypeScript (typed from the operation's schemas) and Python, with the values you filled in and the headers the API wants.
 - 🧪 **Try it without leaving the page.** Fill the parameters, press Send, and see the answer as you would get it. A change is asked first and runs for real, as you, as the record's own screen would run it.
 - 📣 **Events are listed.** Each record type's topics are on one page, with what a delivery carries, so a webhook or a service app can name them.
 - 🤖 **AI agents are first-class.** Where the workspace has opened agents, the overview points to the Model Context Protocol endpoint and says what an agent is: its own identity, with its own key or the consent you give an assistant, acting with the rights you give it and never more than yours; where they are not open it says so.
@@ -38,7 +38,7 @@ The Developer Hub is where someone who writes code against a workspace begins. I
 
 | | |
 |---|---|
-| 📦 Version | `0.6.0` |
+| 📦 Version | `0.7.0` |
 | 🧱 Kind | Own interface at `/developers/`, embedded in a crate that has no packages, hooks, reports or upkeep |
 | 🗃️ What it adds | No entities, no roles, no reports, no print formats, no menus of records, no upkeep |
 | 🔗 Depends on | Ferrum `>=0.4.0, <0.5` |
@@ -97,11 +97,13 @@ Five tabs run along the top (Overview, API reference, Events, Webhooks, Your key
 ### 📖 API reference
 
 - **Read from your workspace.** It loads `/api/openapi.json`, which is built from the workspace's metadata, so it lists the records the signed-in person may see.
+- **Per app and audience.** Pick an app (the ones the launcher lists) and an audience (staff or customer apps) to read `GET /api/capabilities/openapi.json?app=&audience=` instead: only the operations the person may call, each with its effect and a deprecated mark. An app that is not open to customer apps says so. Download OpenAPI saves the document that is showing; the Overview names `openapi-typescript` for making types from it.
 - **Grouped and sorted.** Operations are grouped by record type (tag) and sorted by tag, path and method. A badge shows the method: blue for GET, red for DELETE, green for the others.
 - **Search.** Type words such as an entity, a path or an action. An operation matches when its tag, path, summary or method holds every word. The search is kept in the address (`?q=`), so a result can be shared. A line says "N of M operations".
 - **Parameters.** Each operation opens to a table of its parameters, the path's own (a record's `id`) and the operation's: name (a `*` marks a required one), where it goes (path or query) and type. An operation that takes a body says it takes the record's fields as JSON.
-- **Code samples.** Each operation shows its request in curl, JavaScript (`fetch`) or Python (`requests`), chosen by a tab, with a Copy button. The sample is built from the same request the page would send: the values filled in so far, path and query encoded, the key read from the `FERRUM_KEY` environment variable (never written in), an `Idempotency-Key` on a create, an update or an action, `If-Match` on what changes a record, and for a body the required fields a caller writes, each a placeholder of its type (secrets left for you to type).
+- **Code samples.** Each operation shows its request in curl, JavaScript (`fetch`), TypeScript (a typed `fetch`: the request's and the answer's types written from the operation's schemas) or Python (`requests`), chosen by a tab, with a Copy button. The sample is built from the same request the page would send: the values filled in so far, path and query encoded, the key read from the `FERRUM_KEY` environment variable (never written in), an `Idempotency-Key` on a change with the comment "send the same key again to repeat safely", `If-Match` on what changes a record, and for a body the required fields a caller writes, each a placeholder of its type (secrets left for you to type).
 - **Try a read.** For GET operations, fill the path and query parameters and press Send. The request goes from your session, so you get the answer you would get. Send waits until every path parameter has a value, the request path is shown as it will go, and long answers are cut at 20,000 characters.
+- **Try a change of an app as a dry run first.** In an app's document a change is tried with `?dry_run=1`: the answer shows what would change and nothing is changed. Run it for real is offered only for exactly the request that was just tried, asks first and sends it once with a new `Idempotency-Key`. An operation that reaches outside the workspace is only ever tried as a dry run (it sends nothing).
 - **Try a change.** A create, an update, or an action whose contract says it changes records only inside the workspace (`transactional_action`, `query`, `pure`) can be sent from here. Its body starts as the required fields to fill (an action's required parameters; a secret one is never filled in) and an update has a field for the record's version (`If-Match`). Send asks first, naming the operation, the record, the action's own warning and that it is real, then sends it once, as you, through the same route the record screens use, with an `Idempotency-Key`: the same request sent again keeps its key, so it is done once; any change to it makes a new one. A body that is not JSON is refused before anything is asked. The body lives only in the page, never in the browser's storage.
 - **Operations on a type.** An operation that has no record (`/api/v1/{Entity}/_actions/{action}`) is tried the same way: asked first, sent once with its key, to its own address.
 - **What is not run from here.** A delete, a submit, a cancel, an amend, and an action that reaches outside the workspace (`external_effect`) or says nothing of what it does: the page says to use the record's own screen. The record screens ask no more than a plain confirmation, so nothing here asks for less.
@@ -218,7 +220,7 @@ Notes: the platform's keys can carry a scope and the hub shows it, but the hub m
 
 - 🧪 **Test mode.** Stripe and Shopify give a sandbox to build against; a change tried here runs for real.
 - 📋 **Request logs.** A log of a key's requests is not in the hub yet; a webhook's deliveries and replay are.
-- 💻 **Tooling.** Saved collections and mocks are Postman's ground; samples here are curl, JavaScript and Python only.
+- 💻 **Tooling.** Saved collections and mocks are Postman's ground; samples here are curl, JavaScript, TypeScript and Python (no client library yet).
 
 > [!NOTE]
 > Leader columns are from public product information as of November 2026 and may change.
@@ -227,6 +229,7 @@ Notes: the platform's keys can carry a scope and the hub shows it, but the hub m
 
 ### ✅ Recently shipped
 
+- [x] **0.7.0** The reference per app and audience, with a dry run before a real run, TypeScript samples and Download OpenAPI.
 - [x] **0.6.0** Webhooks here: make your own (its secret shown once), see and send again its deliveries, delete it; the Events page reads the platform's own list of topics and shows a sample of each.
 - [x] **0.5.1** The agents card follows what the platform says (`agents.open`) and says what an agent now is: its own identity, not you.
 - [x] **0.5.0** A key can be narrowed to networks and records; operations on a type can be tried; the key's secret is held in the page only, and a test finds it in no table.

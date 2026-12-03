@@ -4,7 +4,8 @@ import { useEffect } from "react";
 import { Link, Outlet, type RouteObject, useRouteError } from "react-router";
 import { shell, t } from "@ferrum/client";
 import { FormSkeleton, StatePanel } from "@ferrum/kit";
-import { Events, Keys, Overview, Reference } from "./Hub";
+import { Events, Keys, Overview } from "./Hub";
+import { Reference } from "./Reference";
 import { Webhooks } from "./Webhooks";
 
 function Frame() {

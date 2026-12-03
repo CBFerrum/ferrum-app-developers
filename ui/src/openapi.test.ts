@@ -55,4 +55,31 @@ describe("the reference", () => {
     expect(ops.find((o) => o.method === "GET")!.parameters.map((p) => p.description)).toEqual(["path item's"]);
     expect(ops.find((o) => o.method === "PATCH")!.parameters.map((p) => `${p.name}:${p.description ?? ""}`)).toEqual(["id:its own", "If-Match:"]);
   });
+
+  it("reads a per-app document: paths under the server's address, the capability, its effect, answer and tag", () => {
+    const ops = operations({
+      servers: [{ url: "https://acme.example/api/" }],
+      components: { schemas: { Lead: { type: "object", properties: { id: { type: "string" } } } } },
+      paths: {
+        "/capabilities/crm.lead.create/invoke": {
+          post: {
+            operationId: "crm.lead.create",
+            deprecated: true,
+            "x-ferrum-capability": { effect: "transactional_action" },
+            requestBody: { content: { "application/json": { schema: { type: "object", properties: { input: { $ref: "#/components/schemas/Lead" } } } } } },
+            responses: { "200": { content: { "application/json": { schema: { $ref: "#/components/schemas/Lead" } } } } },
+          },
+        },
+      },
+    });
+    expect(ops).toHaveLength(1);
+    expect([ops[0].path, ops[0].operationId, ops[0].effect, ops[0].tag, ops[0].deprecated]).toEqual(["/api/capabilities/crm.lead.create/invoke", "crm.lead.create", "transactional_action", "lead", true]);
+    // A reference inside a schema is resolved too.
+    expect(ops[0].bodySchema?.properties?.input?.properties?.id?.type).toBe("string");
+    expect(ops[0].response?.properties?.id?.type).toBe("string");
+  });
+
+  it("a workspace document has no server address: its paths are whole", () => {
+    expect(operations({ paths: { "/api/v1/Customer": { get: { tags: ["Customer"] } } } })[0].path).toBe("/api/v1/Customer");
+  });
 });

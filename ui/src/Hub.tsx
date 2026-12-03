@@ -3,13 +3,13 @@
 // and the events webhooks and service apps hear of.
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useId, useMemo, useState, type FormEvent, type ReactNode } from "react";
-import { NavLink, useLocation, useNavigate, useSearchParams } from "react-router";
-import { ApiError, api, bootstrap, errorMessage, formatDateTime, newKey, request, t, isolate } from "@ferrum/client";
+import { useState, type ReactNode } from "react";
+import { NavLink, useLocation, useNavigate } from "react-router";
+import { ApiError, api, bootstrap, errorMessage, formatDateTime, t, isolate } from "@ferrum/client";
 import { Badge, Button, confirmDialog, Field, ListSkeleton, StatePanel, TableSkeleton, TabPanel, Tabs, toast, placed } from "@ferrum/kit";
-import { operations, requestPath, search, type Operation } from "./openapi";
+import { type Operation } from "./openapi";
 import { networksOf, recordsScope, scopeGrants, VERBS, type Grants } from "./keys";
-import { LANGS, sample, sampleRequest, skeleton, type Lang } from "./samples";
+import { sample, sampleRequest } from "./samples";
 
 // The hub's five pages, as the kit's tabs: the address is the tab, so a page can be linked to and reloaded.
 const PAGES = [
@@ -77,23 +77,6 @@ export function CodeBlock({ text }: { text: string }) {
 // The first thing to run: a read of five customers, as every operation's samples are made.
 const FIRST: Operation = { id: "get /api/v1/Customer", method: "GET", path: "/api/v1/Customer", tag: "Customer", summary: "", parameters: [{ name: "limit", in: "query" }], body: false };
 
-const LANG_NAMES: Record<Lang, string> = { curl: "curl", javascript: "JavaScript", python: "Python" };
-
-/** An operation's request in curl, JavaScript or Python, with the values given so far. */
-function Samples({ op, values }: { op: Operation; values: Record<string, string> }) {
-  const id = `sample${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
-  const [lang, setLang] = useState<Lang>("curl");
-  const origin = typeof location === "undefined" ? "" : location.origin;
-  return (
-    <div className="stack">
-      <Tabs id={id} tabs={LANGS.map((l) => ({ id: l, label: LANG_NAMES[l] }))} value={lang} onChange={(l) => setLang(l as Lang)} />
-      <TabPanel id={id} tab={lang}>
-        <CodeBlock text={sample(sampleRequest(op, values), lang, origin)} />
-      </TabPanel>
-    </div>
-  );
-}
-
 export function Overview() {
   const origin = typeof location === "undefined" ? "" : location.origin;
   const admin = bootstrap()?.person?.admin ?? false;
@@ -107,6 +90,7 @@ export function Overview() {
             {t("Every record you may see, at")} <Code>{isolate(`${origin}/api/v1/{Entity}`)}</Code>{t(", with a key or your session. The")} <NavLink to="/reference">{t("reference")}</NavLink> {t("lists this workspace's operations; its OpenAPI document is")} <a href="/api/openapi.json">{t("/api/openapi.json")}</a>.
           </p>
           <CodeBlock text={sample(sampleRequest(FIRST, { limit: "5" }), "curl", origin)} />
+          <p className="muted">{placed(t("Download an app's document from the reference and make types from it with {tool}."), { tool: <Code>openapi-typescript</Code> })}</p>
         </Card>
         <Card title={t("For AI agents")}>
           {meta.isPending ? (
@@ -145,249 +129,6 @@ export function Overview() {
           <NavLink to="/keys">{t("Manage your keys")}</NavLink>
         </Card>
       </div>
-    </Page>
-  );
-}
-
-// ── API reference ──
-
-// ── trying an operation ──
-
-/** An action as `/api/meta/{Entity}` describes it (crates/meta ActionDef): what the reference needs to decide. */
-interface ActionMeta {
-  name: string;
-  label: string;
-  confirm?: string;
-  hidden?: boolean;
-  params?: { name: string; type?: string; required?: boolean; secret?: boolean }[];
-  contract?: { effect?: string };
-}
-
-// Changes the reference runs: those that change records only inside this workspace. The record screens ask no
-// more than a plain confirmation of anything, so what reaches outside, may move money or removes a record (an
-// action whose contract says `external_effect` or says nothing, a submit, a cancel, an amend, a delete) is not run
-// from here: the record's own screen does it, with what it shows first.
-const INSIDE = new Set(["transactional_action", "query", "pure"]);
-
-type Kind = { kind: "read" } | { kind: "create" | "update"; entity: string } | { kind: "action"; entity: string; action: string; collection?: boolean } | { kind: "elsewhere" };
-
-function kindOf(op: Operation): Kind {
-  if (!op.path.startsWith("/api/")) return { kind: "elsewhere" };
-  if (op.method === "GET") return { kind: "read" };
-  const [, api, v1, entity, id, actions, action] = op.path.split("/");
-  if (api !== "api" || v1 !== "v1" || !entity) return { kind: "elsewhere" };
-  if (op.method === "POST" && id === undefined) return { kind: "create", entity };
-  if (op.method === "PATCH" && id && actions === undefined) return { kind: "update", entity };
-  if (op.method === "POST" && actions === "actions" && action) return { kind: "action", entity, action };
-  // An operation on the type, with no record: `/api/v1/{Entity}/_actions/{action}`.
-  if (op.method === "POST" && id === "_actions" && actions) return { kind: "action", entity, action: actions, collection: true };
-  return { kind: "elsewhere" };
-}
-
-/** Required parameters of an action, each empty; a secret one is never filled in. */
-function actionBody(a: ActionMeta): Record<string, unknown> {
-  return Object.fromEntries((a.params ?? []).filter((p) => p.required && !p.secret).map((p) => [p.name, p.type === "int" ? 0 : ""]));
-}
-
-function Elsewhere() {
-  return <p className="muted">{t("This one is not run from here: it may reach outside the workspace, move money or remove a record. Use the record's own screen.")}</p>;
-}
-
-function Try(props: { op: Operation; values: Record<string, string>; setValues: (v: Record<string, string>) => void }) {
-  const k = kindOf(props.op);
-  const meta = useQuery({
-    queryKey: ["meta", k.kind === "action" ? k.entity : ""],
-    queryFn: ({ signal }) => api.get<{ actions?: ActionMeta[] }>(`/api/meta/${encodeURIComponent(k.kind === "action" ? k.entity : "")}`, undefined, signal),
-    enabled: k.kind === "action",
-  });
-  if (k.kind === "elsewhere") return <Elsewhere />;
-  if (k.kind !== "action") return <TryForm {...props} kind={k} body={k.kind === "read" ? undefined : skeleton(props.op.bodySchema)} />;
-  if (meta.isPending) return <ListSkeleton />;
-  const action = meta.data?.actions?.find((a) => a.name === k.action);
-  if (!action || action.hidden || !INSIDE.has(action.contract?.effect ?? "")) return <Elsewhere />;
-  return <TryForm {...props} kind={k} action={action} body={actionBody(action)} />;
-}
-
-function TryForm({ op, values, setValues, kind, action, body: start }: { op: Operation; values: Record<string, string>; setValues: (v: Record<string, string>) => void; kind: Kind; action?: ActionMeta; body?: unknown }) {
-  const change = kind.kind !== "read";
-  // The body lives here only, never in the browser's storage: a secret typed into it goes when the row closes.
-  const [text, setText] = useState(() => (start === undefined ? "" : JSON.stringify(start, null, 2)));
-  const [version, setVersion] = useState("");
-  const [bodyError, setBodyError] = useState<string | null>(null);
-  const [result, setResult] = useState<{ status: string; body: string } | null>(null);
-  const [busy, setBusy] = useState(false);
-  const { path, missing } = requestPath(op, values);
-  // One request, one key: the same request sent again is answered once by the server; any change makes it another.
-  const key = useMemo(() => newKey(), [op.id, path, text, version]);
-  const run = async (e: FormEvent) => {
-    e.preventDefault();
-    setBodyError(null);
-    let body: unknown;
-    if (start !== undefined) {
-      try {
-        body = JSON.parse(text);
-      } catch (err) {
-        setBodyError(t("The body is not JSON: {message}", { message: err instanceof Error ? err.message : String(err) }));
-        return;
-      }
-    }
-    if (change) {
-      const entity = "entity" in kind ? kind.entity : "";
-      const real =
-        kind.kind === "create"
-          ? t("This is real: it makes a {entity} in this workspace, as you, as its own screen would.", { entity })
-          : kind.kind === "action" && kind.collection
-            ? t("This is real: it runs on {entity} in this workspace, as you, as its own screen would.", { entity })
-            : t("This is real: it changes {entity} {id} in this workspace, as you, as its own screen would.", { entity, id: values.id ?? "" });
-      const title = action?.label ?? (op.summary || `${op.method} ${op.path}`);
-      if (!(await confirmDialog({ title, message: action?.confirm ? `${real} ${action.confirm}` : real, confirmLabel: t("Run it") }))) return;
-    }
-    setBusy(true);
-    try {
-      const answer = await request<unknown>(path, { method: op.method, body, idempotencyKey: change ? key : undefined, ifMatch: version.trim() ? Number(version) : undefined });
-      const shown = answer === undefined ? "" : typeof answer === "string" ? answer : JSON.stringify(answer, null, 2);
-      setResult({ status: "200", body: shown.length > 20_000 ? `${shown.slice(0, 20_000)}\n…` : shown });
-    } catch (err) {
-      setResult({ status: "error", body: errorMessage(err) });
-    } finally {
-      setBusy(false);
-    }
-  };
-  const fields = op.parameters.filter((p) => p.in === "path" || p.in === "query");
-  return (
-    <form className="stack" onSubmit={run}>
-      {(fields.length > 0 || kind.kind === "update") && (
-        <div className="hub-params">
-          {fields.map((p) => (
-            <Field
-              key={`${p.in}.${p.name}`}
-              label={
-                <>
-                  {isolate(p.name)} <span className="faint">{isolate(p.in)}{p.required ? t(", required") : ""}</span>
-                </>
-              }
-            >
-              <input className="input" name={p.name} value={values[p.name] ?? ""} onChange={(e) => setValues({ ...values, [p.name]: e.target.value })} />
-            </Field>
-          ))}
-          {kind.kind === "update" && (
-            <Field label={t("The record's version (If-Match)")}>
-              <input className="input" name="if-match" inputMode="numeric" value={version} onChange={(e) => setVersion(e.target.value)} />
-            </Field>
-          )}
-        </div>
-      )}
-      {start !== undefined && (
-        <Field label={t("Body (JSON)")} error={bodyError ?? undefined}>
-          <textarea className="input mono" rows={8} spellCheck={false} value={text} onChange={(e) => setText(e.target.value)} />
-        </Field>
-      )}
-      {change && <p className="muted">{t("Sending runs it for real, as you: it is not a test.")}</p>}
-      <div className="row">
-        <Button type="submit" variant="primary" size="sm" loading={busy} disabled={missing.length > 0}>
-          {t("Send")}
-        </Button>
-        <Code>{isolate(`${op.method} ${path}`)}</Code>
-      </div>
-      {result && (
-        <div className="stack">
-          <span className="muted">{result.status === "200" ? t("The answer, as you would get it:") : t("Refused:")}</span>
-          <CodeBlock text={result.body} />
-        </div>
-      )}
-    </form>
-  );
-}
-
-function OperationRow({ op }: { op: Operation }) {
-  const [open, setOpen] = useState(false);
-  // What the person filled in: the request they try and the samples they copy are the same one.
-  const [values, setValues] = useState<Record<string, string>>({});
-  return (
-    <li className="hub-op">
-      <button type="button" className="hub-op-head" aria-expanded={open} onClick={() => setOpen(!open)}>
-        <Badge tone={op.method === "GET" ? "blue" : op.method === "DELETE" ? "red" : "green"}>{isolate(op.method)}</Badge>
-        <span className="mono">{isolate(op.path)}</span>
-        {op.summary && <span className="muted">{isolate(op.summary)}</span>}
-      </button>
-      {open && (
-        <div className="hub-op-body stack">
-          {op.parameters.length > 0 && (
-            <div className="table-wrap" role="region" aria-label={t("Parameter")} tabIndex={0}>
-            <table className="table">
-              <thead>
-                <tr>
-                  <th>{t("Parameter")}</th>
-                  <th>{t("In")}</th>
-                  <th>{t("Type")}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {op.parameters.map((p) => (
-                  <tr key={`${p.in}.${p.name}`}>
-                    <td className="mono">
-                      {isolate(p.name)}
-                      {p.required ? " *" : ""}
-                    </td>
-                    <td>{isolate(p.in)}</td>
-                    <td>{p.schema?.format ?? p.schema?.type ?? ""}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-            </div>
-          )}
-          {op.body && <p className="muted">{t("Takes a JSON body: the record's fields.")}</p>}
-          <Samples op={op} values={values} />
-          <Try op={op} values={values} setValues={setValues} />
-        </div>
-      )}
-    </li>
-  );
-}
-
-export function Reference() {
-  const [params, setParams] = useSearchParams();
-  const q = params.get("q") ?? "";
-  const spec = useQuery({ queryKey: ["openapi"], queryFn: ({ signal }) => api.get<Parameters<typeof operations>[0]>("/api/openapi.json", undefined, signal) });
-  const ops = useMemo(() => (spec.data ? operations(spec.data) : []), [spec.data]);
-  const found = useMemo(() => search(ops, q), [ops, q]);
-  const tags = useMemo(() => [...new Set(found.map((o) => o.tag))], [found]);
-  return (
-    <Page>
-      <input
-        className="input hub-search"
-        type="search"
-        placeholder={t("Find an operation: an entity, a path, an action")}
-        aria-label={t("Find an operation")}
-        value={q}
-        onChange={(e) => setParams(e.target.value ? { q: e.target.value } : {}, { replace: true })}
-      />
-      {spec.isPending ? (
-        <ListSkeleton />
-      ) : spec.isError ? (
-        <Failed error={spec.error} onRetry={() => void spec.refetch()} />
-      ) : !found.length ? (
-        q ? <StatePanel kind="no-matches" title={t("Nothing matches")} onClear={() => setParams({}, { replace: true })} clearLabel={t("Clear the search")} /> : <StatePanel kind="empty" title={t("Nothing matches")} />
-      ) : (
-        <>
-          <p className="muted text-sm">
-            {t("{length} of {length2} operations, for the records you may see.", { length: found.length, length2: ops.length })}
-          </p>
-          {tags.map((tag) => (
-            <section key={tag} className="stack hub-tag-section">
-              <h2 className="hub-tag">{isolate(tag)}</h2>
-              <ul className="hub-ops">
-                {found
-                  .filter((o) => o.tag === tag)
-                  .map((o) => (
-                    <OperationRow key={o.id} op={o} />
-                  ))}
-              </ul>
-            </section>
-          ))}
-        </>
-      )}
     </Page>
   );
 }

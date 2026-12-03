@@ -83,4 +83,50 @@ describe("code samples", () => {
     expect(sample(req, "python", ORIGIN)).toContain(`f"Bearer {os.environ['FERRUM_KEY']}"`);
     for (const lang of LANGS) expect(sample(req, lang, ORIGIN)).not.toMatch(/fk_[a-z0-9]/);
   });
+
+  it("samples print curl, TypeScript and Python for a change with its key", () => {
+    const cap = operations({
+      servers: [{ url: "https://acme.example/api" }],
+      paths: {
+        "/capabilities/crm.lead.create/invoke": {
+          post: {
+            operationId: "crm.lead.create",
+            "x-ferrum-capability": { effect: "transactional_action" },
+            requestBody: { content: { "application/json": { schema: { type: "object", properties: { input: { type: "object", properties: { name: { type: "string" }, size: { type: "integer" }, tags: { type: "array", items: { type: "string" } } }, required: ["name"] }, version: { type: "integer" } }, required: ["input"] } } } },
+            responses: { "200": { content: { "application/json": { schema: { type: "object", properties: { result: { type: "object", properties: { id: { type: "string" } }, required: ["id"] } }, required: ["result"] } } } } },
+          },
+        },
+        "/capabilities/crm.lead.search/invoke": {
+          post: { operationId: "crm.lead.search", "x-ferrum-capability": { effect: "query" }, requestBody: { content: { "application/json": { schema: { type: "object", properties: { input: { type: "object" } } } } } } },
+        },
+      },
+    });
+    const req = sampleRequest(cap.find((o) => o.operationId === "crm.lead.create")!, {});
+    const curl = sample(req, "curl", ORIGIN);
+    expect(curl).toContain("curl -X POST 'https://acme.example/api/capabilities/crm.lead.create/invoke'");
+    expect(curl).toContain(`-H "Idempotency-Key: $(uuidgen)"`);
+    expect(curl).toContain("Send the same key again to repeat safely");
+    const ts = sample(req, "typescript", ORIGIN);
+    expect(ts).toContain("type Body = {");
+    expect(ts).toContain("input: {");
+    expect(ts).toContain("name: string;");
+    expect(ts).toContain("size?: number;");
+    expect(ts).toContain("tags?: string[];");
+    expect(ts).toContain("type Answer = {");
+    expect(ts).toContain("id: string;");
+    expect(ts).toContain("const body: Body = {");
+    expect(ts).toContain("as Answer");
+    expect(ts).toContain("crypto.randomUUID()");
+    expect(ts).toContain("// send the same key again to repeat safely");
+    const py = sample(req, "python", ORIGIN);
+    expect(py).toContain("str(uuid.uuid4())");
+    expect(py).toContain("# send the same key again to repeat safely");
+    expect(JSON.stringify(req.body)).toBe('{"input":{"name":""}}');
+    for (const text of [curl, ts, py]) expect(text).not.toMatch(/fk_[a-z0-9]/);
+  });
+
+  it("a query an app asks with POST changes nothing: no Idempotency-Key", () => {
+    const search = operations({ paths: { "/api/capabilities/crm.lead.search/invoke": { post: { operationId: "crm.lead.search", "x-ferrum-capability": { effect: "query" }, requestBody: {} } } } })[0];
+    expect(sampleRequest(search, {}).headers.map(([n]) => n)).toEqual(["Authorization", "Content-Type"]);
+  });
 });
