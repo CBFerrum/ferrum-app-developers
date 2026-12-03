@@ -11,12 +11,14 @@ import { type Operation } from "./openapi";
 import { networksOf, recordsScope, scopeGrants, VERBS, type Grants } from "./keys";
 import { sample, sampleRequest } from "./samples";
 
-// The hub's five pages, as the kit's tabs: the address is the tab, so a page can be linked to and reloaded.
+// The hub's seven pages, as the kit's tabs: the address is the tab, so a page can be linked to and reloaded.
 const PAGES = [
   { id: "/", label: () => t("Overview") },
   { id: "/reference", label: () => t("API reference") },
   { id: "/events", label: () => t("Events") },
   { id: "/webhooks", label: () => t("Webhooks") },
+  { id: "/logs", label: () => t("Calls") },
+  { id: "/sandbox", label: () => t("Sandbox") },
   { id: "/keys", label: () => t("Your keys") },
 ];
 
@@ -427,7 +429,10 @@ export function Keys() {
                 <td className="nowrap">{isolate(formatDateTime(k.created_at))}</td>
                 <td className="nowrap">{k.last_used_at ? formatDateTime(k.last_used_at) : t("never")}</td>
                 <td className="nowrap">{k.expires_at ? formatDateTime(k.expires_at) : t("never")}</td>
-                <td>
+                <td className="nowrap">
+                  <NavLink to={`/logs?key=${encodeURIComponent(k.id)}`} aria-label={t("Calls of {name}", { name: k.name })}>
+                    {t("Calls")}
+                  </NavLink>{" "}
                   <Button size="sm" variant="danger" onClick={() => void revoke(k)} aria-label={t("Revoke {name}", { name: k.name })}>
                     {t("Revoke")}
                   </Button>

@@ -6,6 +6,8 @@ import { shell, t } from "@ferrum/client";
 import { FormSkeleton, StatePanel } from "@ferrum/kit";
 import { Events, Keys, Overview } from "./Hub";
 import { Reference } from "./Reference";
+import { Logs } from "./Logs";
+import { SandboxPage } from "./Sandbox";
 import { Webhooks } from "./Webhooks";
 
 function Frame() {
@@ -40,6 +42,8 @@ export const routes: RouteObject[] = [
       { path: "reference", element: <Reference /> },
       { path: "events", element: <Events /> },
       { path: "webhooks", element: <Webhooks /> },
+      { path: "logs", element: <Logs /> },
+      { path: "sandbox", element: <SandboxPage /> },
       { path: "keys", element: <Keys /> },
       { path: "*", element: <NotFound /> },
     ],

@@ -13,6 +13,12 @@ Needs the platform with the developer surface (Ferrum API-7: `/api/capabilities/
 - **TypeScript samples** (a typed `fetch`, types written from the operation's schemas); every change's sample carries its
   `Idempotency-Key` with the comment to send the same key again to repeat safely.
 - The reference and the trying live in their own files (`Reference.tsx`, `Try.tsx`).
+- **Calls tab.** A key's newest 200 calls (when, operation, status, answer, time), filtered to the refused or failed; the key's
+  owner (an administrator, anyone's) can have it record for 24 hours; a recorded call shows what it sent and can be run again as
+  a test: a dry run as the person at the screen, never with the key. A "Calls" link on each key of the Keys page.
+- **Sandbox tab.** An administrator asks for a sandbox (a name and a last day at most thirty ahead) where the operator allows
+  any; it lists with its address, last day and whether it is still copying, and is deleted behind a question. The page says
+  the copy holds no personal data, free text or files, and says so where sandboxes are not offered.
 
 ## 0.6.0
 

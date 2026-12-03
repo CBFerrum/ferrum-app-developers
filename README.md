@@ -44,7 +44,7 @@ The Developer Hub is where someone who writes code against a workspace begins. I
 | 🔗 Depends on | Ferrum `>=0.4.0, <0.5` |
 | 🤝 Works with | Every app: it documents whatever records the workspace has |
 | 🌍 Languages | English, Arabic and Hindi (translated by a model, to be reviewed by native speakers) |
-| 🧪 Tests | 3 Rust tests (one against a real PostgreSQL), 50 interface tests (35 mount the real route table) |
+| 🧪 Tests | 3 Rust tests (one against a real PostgreSQL), 67 interface tests (52 mount the real route table) |
 | 📄 Licence | AGPL-3.0-only |
 
 ## 📸 Screenshots
@@ -86,7 +86,7 @@ The Developer Hub is where someone who writes code against a workspace begins. I
 
 ### 🏠 Overview
 
-Five tabs run along the top (Overview, API reference, Events, Webhooks, Your keys). The address is the tab, so a page can be linked to and reloaded.
+Seven tabs run along the top (Overview, API reference, Events, Webhooks, Calls, Sandbox, Your keys). The address is the tab, so a page can be linked to and reloaded.
 
 - **The REST API.** Every record you may see is at `{origin}/api/v1/{Entity}`, with a key or your session. A `curl` sample with your workspace's own address in it has a Copy button.
 - **For AI agents.** Read from the platform's `agents.open`: when agents are open, the same records and actions are on the Model Context Protocol at `{origin}/mcp`, and the card says an agent is its own identity (its own key, or the consent you give an assistant), narrowed to the rights you give it and never more than yours, and that you can pause or revoke it; when they are not, it says so. The Keys page says a person's own key does not open that address.
@@ -124,6 +124,18 @@ Five tabs run along the top (Overview, API reference, Events, Webhooks, Your key
 - **Its secret, once.** The signing secret appears with a Copy button and "Copy it now: it is not shown again." It is held in the page's own state only (not the query cache, the address, a message or the browser's storage) and goes when the panel is closed, another webhook is made, any is deleted or the page is left.
 - **Deliveries.** Open a webhook's deliveries, filter by status (waiting, delivered, gave up, skipped), see attempts, the answer code and the last error, and Send again behind a question that names the delivery and the address. The record is read again as its owner when it is sent; one that has since been erased answers with the platform's own words. A payload is never shown here.
 - **Delete.** Behind a question; its deliveries go with it.
+
+### 📜 Calls
+
+- **A key's calls.** Pick one of your keys (an administrator may open anyone's by its address) and see its newest 200 calls: when, the operation, its status, the answer code and how long it took; filter to the refused or the failed. Only what the platform returns is shown.
+- **Recording.** The key's owner (or an administrator) can have a key record every call for 24 hours with what it sent; those calls show what was sent (never a token or a one-time value, which the platform leaves out).
+- **Run it again as a test.** A recorded call can be run again as a dry run: the logged input is sent by you, at this screen, with your session and never with the key, to `?dry_run=1`, so nothing changes.
+- **Honest states.** Loading, no calls, and a refusal as the denied state, not an error.
+
+### 🧪 Sandbox
+
+- **A copy to try an integration against.** An administrator asks for one (a name, and a last day at most thirty ahead) where the operator allows any; it is copied as a job, so a new one says it is copying until it is ready. The copy holds the workspace's set-up and records without personal data, free text or files, and the page says so.
+- **Listed, with its address and last day, and deleted behind a question.** Where the operator allows none the page says sandboxes are not offered; a member sees the denied state.
 
 ### 🔑 Your keys
 
@@ -199,8 +211,8 @@ The closest products are the developer areas of platforms and API tools: Stripe'
 | Event catalogue | ✅ | ✅ | ✅ | ➖ | ❌ |
 | Manage webhook endpoints here | ✅ | ✅ | ✅ | ❌ | ❌ |
 | Delivery logs and replay | ✅ | ✅ | 🟡 | ❌ | ❌ |
-| API request logs | ❌ | ✅ | 🟡 | ❌ | ❌ |
-| Sandbox or test mode | ❌ | ✅ | ✅ | ➖ | ➖ |
+| API request logs | ✅ | ✅ | 🟡 | ❌ | ❌ |
+| Sandbox or test mode | ✅ | ✅ | ✅ | ➖ | ➖ |
 | CLI and SDKs | 🟡 | ✅ | ✅ | ✅ | ✅ |
 | Saved requests and collections | ❌ | ❌ | ❌ | ✅ | ❌ |
 | Mock servers | ❌ | ❌ | ❌ | ✅ | ❌ |
@@ -218,8 +230,8 @@ Notes: the platform's keys can carry a scope and the hub shows it, but the hub m
 
 ### 🚧 Where the leaders are still ahead
 
-- 🧪 **Test mode.** Stripe and Shopify give a sandbox to build against; a change tried here runs for real.
-- 📋 **Request logs.** A log of a key's requests is not in the hub yet; a webhook's deliveries and replay are.
+- 🧪 **Test mode.** A sandbox here is a copy without personal data, free text or files, for up to thirty days; Stripe and Shopify's test modes also simulate their payment providers.
+- 📋 **Logs.** A key's calls keep what they sent only while it records; leaders keep more and search it.
 - 💻 **Tooling.** Saved collections and mocks are Postman's ground; samples here are curl, JavaScript, TypeScript and Python (no client library yet).
 
 > [!NOTE]
@@ -229,7 +241,7 @@ Notes: the platform's keys can carry a scope and the hub shows it, but the hub m
 
 ### ✅ Recently shipped
 
-- [x] **0.7.0** The reference per app and audience, with a dry run before a real run, TypeScript samples and Download OpenAPI.
+- [x] **0.7.0** The reference per app and audience, with a dry run before a real run, TypeScript samples and Download OpenAPI; a key's calls, recording and running a call again as a test; a sandbox page.
 - [x] **0.6.0** Webhooks here: make your own (its secret shown once), see and send again its deliveries, delete it; the Events page reads the platform's own list of topics and shows a sample of each.
 - [x] **0.5.1** The agents card follows what the platform says (`agents.open`) and says what an agent now is: its own identity, not you.
 - [x] **0.5.0** A key can be narrowed to networks and records; operations on a type can be tried; the key's secret is held in the page only, and a test finds it in no table.
@@ -251,9 +263,6 @@ Notes: the platform's keys can carry a scope and the hub shows it, but the hub m
 
 ### 🔭 Later
 
-- [ ] A log of a key's recent requests.
-- [ ] Download the OpenAPI document.
-- [ ] A test or sandbox workspace shortcut.
 - [ ] Saved requests.
 
 ## 🚀 Install
