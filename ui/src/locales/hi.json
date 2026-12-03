@@ -93,6 +93,7 @@
   "Who hears it": "इसे कौन सुनता है",
   "Works only from these networks (none: from anywhere)": "केवल इन नेटवर्क से चलती है (कोई नहीं: कहीं से भी)",
   "You have no webhooks. A webhook tells your own service when records change.": "आपके पास कोई वेबहुक नहीं है। वेबहुक आपकी अपनी सेवा को बताता है जब रिकॉर्ड बदलते हैं।",
+  "Your agents": "आपके एजेंट",
   "Your keys": "आपकी कुंजियाँ",
   "a year": "एक वर्ष",
   "can be subscribed to": "इसकी सदस्यता ली जा सकती है",

@@ -120,6 +120,7 @@ export function Overview() {
               </p>
               <p className="muted">{t("An agent is its own identity, not you: it signs in with its own key or the consent you give an assistant, acts with the rights you give it and never more than yours, and you can pause or revoke it.")}</p>
               <p className="muted">{t("If you may not make agents, your workspace's administrators connect them.")}</p>
+              <a href="/account/agents">{t("Your agents")}</a>
             </>
           ) : (
             <p>{t("Agents are not open in this workspace yet. When they are, the Model Context Protocol is at")} <Code>{t("{origin}/mcp", { origin })}</Code>.</p>

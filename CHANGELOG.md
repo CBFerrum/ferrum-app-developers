@@ -11,6 +11,7 @@ Needs the platform with webhooks a person owns (Ferrum S14-1: `/api/webhooks`). 
 - **Events reads the platform's list.** The topics come from `GET /api/webhooks/topics` (what the person may read, `Entity.*`,
   the events packages declare apart), each with a Sample from `GET /api/webhooks/sample`. The list the page worked out itself
   is gone.
+- **Your agents.** Where agents are open, the agents card links to the person's own agents (`/account/agents`, the Frontend's page); where they are not, no link.
 - The assistant is told never to show a webhook's secret. The suite revokes its key as a person at a screen, and reads the
   platform's topics.
 
