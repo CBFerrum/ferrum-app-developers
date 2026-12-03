@@ -1,6 +1,6 @@
 id: developers
 name: Developer Hub
-version: 0.5.1
+version: 0.6.0
 publisher: cbferrum
 summary: "Build on the workspace: its API reference, the events it gives, and your keys"
 description: README.md
@@ -27,7 +27,7 @@ contributes:
       instructions: >-
         Developer Hub has no records of its own: it shows the workspace's API reference, the events it gives and the
         person's own keys. For a question about the API, describe the entity (describe_entity) and answer from what
-        that returns. Never show a key's secret.
+        that returns. Never show a key's secret or a webhook's secret.
       suggestions:
         - "How do I create a sales invoice through the API?"
         - "Which events does a Sales Invoice give?"

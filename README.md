@@ -7,7 +7,7 @@
 
 <br>
 
-[![Version](https://img.shields.io/badge/version-0.5.1-0f766e?style=flat-square)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-0.6.0-0f766e?style=flat-square)](CHANGELOG.md)
 [![Licence: AGPL-3.0](https://img.shields.io/badge/licence-AGPL--3.0-blue?style=flat-square)](LICENSE)
 [![Ferrum platform](https://img.shields.io/badge/runs%20on-Ferrum-2f5bea?style=flat-square)](https://github.com/CBFerrum/Ferrum)
 ![Rust](https://img.shields.io/badge/Rust-server-b7410e?style=flat-square&logo=rust)
@@ -38,13 +38,13 @@ The Developer Hub is where someone who writes code against a workspace begins. I
 
 | | |
 |---|---|
-| 📦 Version | `0.5.1` |
+| 📦 Version | `0.6.0` |
 | 🧱 Kind | Own interface at `/developers/`, embedded in a crate that has no packages, hooks, reports or upkeep |
 | 🗃️ What it adds | No entities, no roles, no reports, no print formats, no menus of records, no upkeep |
 | 🔗 Depends on | Ferrum `>=0.4.0, <0.5` |
 | 🤝 Works with | Every app: it documents whatever records the workspace has |
 | 🌍 Languages | English, Arabic and Hindi (translated by a model, to be reviewed by native speakers) |
-| 🧪 Tests | 3 Rust tests (one against a real PostgreSQL), 40 interface tests (24 mount the real route table) |
+| 🧪 Tests | 3 Rust tests (one against a real PostgreSQL), 50 interface tests (35 mount the real route table) |
 | 📄 Licence | AGPL-3.0-only |
 
 ## 📸 Screenshots
@@ -86,11 +86,11 @@ The Developer Hub is where someone who writes code against a workspace begins. I
 
 ### 🏠 Overview
 
-Four tabs run along the top (Overview, API reference, Events, Your keys). The address is the tab, so a page can be linked to and reloaded.
+Five tabs run along the top (Overview, API reference, Events, Webhooks, Your keys). The address is the tab, so a page can be linked to and reloaded.
 
 - **The REST API.** Every record you may see is at `{origin}/api/v1/{Entity}`, with a key or your session. A `curl` sample with your workspace's own address in it has a Copy button.
 - **For AI agents.** Read from the platform's `agents.open`: when agents are open, the same records and actions are on the Model Context Protocol at `{origin}/mcp`, and the card says an agent is its own identity (its own key, or the consent you give an assistant), narrowed to the rights you give it and never more than yours, and that you can pause or revoke it; when they are not, it says so. The Keys page says a person's own key does not open that address.
-- **Events.** What changed, as webhooks signed with a secret (`X-Ferrum-Signature`), or sent to an app that runs on your own servers. An administrator also sees a link to Webhooks in Administration.
+- **Events.** What changed, as webhooks signed with a secret (`X-Ferrum-Signature`), or sent to an app that runs on your own servers. The Webhooks tab is where you make and watch your own; an administrator also sees a link to Webhooks in Administration.
 - **Apps of your own.** A metadata app, a sandboxed WebAssembly plugin, or a service on your servers (`runtime: service`). The SDK, `ferrum-sdk`, and its CLI build, sign and publish them to a store.
 - **Your keys.** A pointer to the keys page, with a reminder that a key acts as you.
 
@@ -109,10 +109,19 @@ Four tabs run along the top (Overview, API reference, Events, Your keys). The ad
 
 ### 📣 Events
 
-- **Topics by record type.** A webhook or a service app names the topics it hears: `Customer.created`, `Customer.updated`, `Customer.deleted`, `Customer.opened` (a signed link to the record first acted on), and for records that are submitted, `submitted` and `cancelled` too. A line says that a record with a workflow also gives `Entity.transitioned`. Child records, which are never on their own, are left out.
+- **The platform's own list.** The page reads `GET /api/webhooks/topics`: each record you may read gives `Customer.created`, `.updated`, `.deleted`, `.opened` (a signed link to the record first acted on) and, where they apply, `.submitted`, `.cancelled` and `.transitioned`, and `Customer.*` for any of them; the events packages declare are listed apart as told to apps and automations, not for a person to subscribe to. Nothing is worked out in the browser.
 - **What a delivery carries.** A sample shows the shape: entity, id, event, actor and the record. A webhook's delivery carries the record; a service app's names it, and the app reads it.
-- **Find a record type.** A search box filters by name or label.
-- **Held by the platform.** A test makes, updates and deletes a customer and checks that the platform records exactly those topics, and that the platform's own list of a customer's topics is the one this page names.
+- **Samples.** Each topic you may subscribe to has a Sample: what a delivery of it looks like, from the newest records of its kind you may read (none yet says so).
+- **Find a topic.** A search box filters by topic or label.
+- **Held by the platform.** A test asks the platform's own list for a customer's topics and checks that `Customer.created`, `.updated`, `.deleted`, `.opened` and `Customer.*` are there, all open to subscription.
+
+### 🪝 Webhooks
+
+- **Your own.** The tab lists the webhooks you made (an administrator can switch to everyone's): name, address, topics, on or off, deliveries waiting and dead, when made. A webhook an app made shows no Delete here.
+- **Make one.** Name, an `https` address and one to twenty topics picked from the platform's list (the twenty-first cannot be ticked). The platform checks again and answers a field's refusal under that field. It is sent once: if the answer is lost the list shows the webhook, and the page says to delete it and make it again.
+- **Its secret, once.** The signing secret appears with a Copy button and "Copy it now: it is not shown again." It is held in the page's own state only (not the query cache, the address, a message or the browser's storage) and goes when the panel is closed, another webhook is made, any is deleted or the page is left.
+- **Deliveries.** Open a webhook's deliveries, filter by status (waiting, delivered, gave up, skipped), see attempts, the answer code and the last error, and Send again behind a question that names the delivery and the address. The record is read again as its owner when it is sent; one that has since been erased answers with the platform's own words. A payload is never shown here.
+- **Delete.** Behind a question; its deliveries go with it.
 
 ### 🔑 Your keys
 
@@ -166,7 +175,7 @@ A key as the hub shows it holds: id, name, prefix, when it was made, when it exp
 |---|---|---|
 | The REST API | Documented and tried from the reference | A key or a session |
 | MCP (Model Context Protocol) | Explained on the overview | OAuth or a key |
-| Webhooks | Topics listed here; managed in Administration | An administrator |
+| Webhooks | Made, watched and replayed here (`/api/webhooks`); the workspace's own in Administration | A signed-in member; an administrator for everyone's |
 | Service apps and the SDK | Described on the overview; `ferrum-sdk` builds and publishes them | The SDK |
 | Every installed app | Its records appear in the reference and event lists by themselves | Nothing extra |
 
@@ -186,8 +195,8 @@ The closest products are the developer areas of platforms and API tools: Stripe'
 | Self-service API keys with expiry | ✅ | ✅ | ✅ | ➖ | ❌ |
 | A key acts with its maker's rights | ✅ | ➖ | ➖ | ➖ | ➖ |
 | Event catalogue | ✅ | ✅ | ✅ | ➖ | ❌ |
-| Manage webhook endpoints here | 🟡 | ✅ | ✅ | ❌ | ❌ |
-| Delivery logs and replay | ❌ | ✅ | 🟡 | ❌ | ❌ |
+| Manage webhook endpoints here | ✅ | ✅ | ✅ | ❌ | ❌ |
+| Delivery logs and replay | ✅ | ✅ | 🟡 | ❌ | ❌ |
 | API request logs | ❌ | ✅ | 🟡 | ❌ | ❌ |
 | Sandbox or test mode | ❌ | ✅ | ✅ | ➖ | ➖ |
 | CLI and SDKs | 🟡 | ✅ | ✅ | ✅ | ✅ |
@@ -208,7 +217,7 @@ Notes: the platform's keys can carry a scope and the hub shows it, but the hub m
 ### 🚧 Where the leaders are still ahead
 
 - 🧪 **Test mode.** Stripe and Shopify give a sandbox to build against; a change tried here runs for real.
-- 📋 **Logs and replay.** Delivery and request logs are not in the hub.
+- 📋 **Request logs.** A log of a key's requests is not in the hub yet; a webhook's deliveries and replay are.
 - 💻 **Tooling.** Saved collections and mocks are Postman's ground; samples here are curl, JavaScript and Python only.
 
 > [!NOTE]
@@ -218,6 +227,7 @@ Notes: the platform's keys can carry a scope and the hub shows it, but the hub m
 
 ### ✅ Recently shipped
 
+- [x] **0.6.0** Webhooks here: make your own (its secret shown once), see and send again its deliveries, delete it; the Events page reads the platform's own list of topics and shows a sample of each.
 - [x] **0.5.1** The agents card follows what the platform says (`agents.open`) and says what an agent now is: its own identity, not you.
 - [x] **0.5.0** A key can be narrowed to networks and records; operations on a type can be tried; the key's secret is held in the page only, and a test finds it in no table.
 - [x] **0.4.0** Try a change from the reference: asked first, real, once.
@@ -235,12 +245,9 @@ Notes: the platform's keys can carry a scope and the hub shows it, but the hub m
 
 ### 🔜 Next up
 
-- [ ] **Scope on a new key.** Today the hub makes whole-API keys and shows a key's scope if the platform gave it one.
-- [ ] **Webhook endpoints here.** Today an administrator manages them in Administration.
 
 ### 🔭 Later
 
-- [ ] Delivery logs and replay for webhooks.
 - [ ] A log of a key's recent requests.
 - [ ] Download the OpenAPI document.
 - [ ] A test or sandbox workspace shortcut.
@@ -273,7 +280,7 @@ CI runs `cargo fmt -- --check`, `cargo clippy --all-targets -- -D warnings` and 
 ```text
 app.yaml      the manifest
 src/          the crate: the manifest and the interface, embedded
-ui/src/       routes.tsx (the route table), Hub.tsx (the four pages), openapi.ts (operations, search, request paths, topics), samples.ts (code samples), locales; *.test.ts(x) and testkit.tsx (the route table mounted)
+ui/src/       routes.tsx (the route table), Hub.tsx (the pages), Webhooks.tsx (webhooks and their deliveries), keys.ts, openapi.ts (operations, search, request paths), samples.ts (code samples), locales; *.test.ts(x) and testkit.tsx (the route table mounted)
 ui/dist/      the built interface, committed and embedded
 tests/        hub_it.rs: what the hub says, held by the platform it runs on
 build.rs      embeds ui/dist

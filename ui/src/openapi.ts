@@ -1,6 +1,6 @@
 // What the Developer Hub reads of the workspace's OpenAPI document (`/api/openapi.json`, built from
-// its metadata): operations by tag, a path with its parameters filled in, and the topics webhooks and
-// service apps hear of.
+// its metadata): operations by tag and a path with its parameters filled in. The events webhooks and service
+// apps hear of are the platform's own list (`/api/webhooks/topics`), not worked out here.
 
 export interface Parameter {
   name: string;
@@ -101,13 +101,4 @@ export function requestPath(op: Operation, values: Record<string, string>): { pa
     .map((p) => `${encodeURIComponent(p.name)}=${encodeURIComponent(values[p.name].trim())}`);
   if (query.length) path += `?${query.join("&")}`;
   return { path, missing };
-}
-
-/** The events a record of `entity` gives (`Entity.event`), which webhooks and service apps name: as the platform
- * lists them (`Kernel::events`), but for `transitioned`, which only records with a workflow give and the meta index
- * does not say. `opened`: a signed link to the record first acted on. */
-export const EVENTS = ["created", "updated", "deleted", "opened", "submitted", "cancelled"] as const;
-
-export function topics(entity: string, submittable: boolean): string[] {
-  return EVENTS.filter((e) => submittable || (e !== "submitted" && e !== "cancelled")).map((e) => `${entity}.${e}`);
 }

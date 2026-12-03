@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.6.0
+
+Needs the platform with webhooks a person owns (Ferrum S14-1: `/api/webhooks`). No database change. Interface rebuilt.
+
+- **Webhooks tab.** A person's own webhooks: made with a name, an `https` address and one to twenty topics from the platform's
+  list; the signing secret is shown once and kept in the page's state only; the deliveries of one, by status, with attempts,
+  the answer and the last error, and Send again (asked first, naming the delivery and the address); delete behind a question.
+  An administrator can list everyone's. A webhook an app made cannot be deleted here.
+- **Events reads the platform's list.** The topics come from `GET /api/webhooks/topics` (what the person may read, `Entity.*`,
+  the events packages declare apart), each with a Sample from `GET /api/webhooks/sample`. The list the page worked out itself
+  is gone.
+- The assistant is told never to show a webhook's secret. The suite revokes its key as a person at a screen, and reads the
+  platform's topics.
+
 ## 0.5.1
 
 Needs the platform with agents (Ferrum AG-3: `agents.open` in `/api/meta`). No database change. Interface rebuilt.

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { operations, requestPath, search, topics } from "./openapi";
+import { operations, requestPath, search } from "./openapi";
 
 const spec = {
   paths: {
@@ -54,10 +54,5 @@ describe("the reference", () => {
     });
     expect(ops.find((o) => o.method === "GET")!.parameters.map((p) => p.description)).toEqual(["path item's"]);
     expect(ops.find((o) => o.method === "PATCH")!.parameters.map((p) => `${p.name}:${p.description ?? ""}`)).toEqual(["id:its own", "If-Match:"]);
-  });
-
-  it("names a record's topics, opened for every record, submissions only where it submits", () => {
-    expect(topics("Customer", false)).toEqual(["Customer.created", "Customer.updated", "Customer.deleted", "Customer.opened"]);
-    expect(topics("SalesInvoice", true)).toContain("SalesInvoice.cancelled");
   });
 });
