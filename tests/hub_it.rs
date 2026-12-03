@@ -73,7 +73,9 @@ async fn scenario() {
     sqlx::raw_sql("drop table scan_probe").execute(&db_pool(&k)).await.unwrap();
 
     // ── revoked, it stops at once ──
-    k.revoke_api_key(&admin, key_id).await.unwrap();
+    // Revoking is a person's at a screen (BD-85): the suite's person is made one the way the server makes it for a cookie.
+    let at = ferrum_testkit::at_screen(&k, &admin).await;
+    k.revoke_api_key(&at, key_id).await.unwrap();
     assert!(k.verify_api_key(&key).await.is_err());
 
     // ── a record gives the topics the Events page names ──
