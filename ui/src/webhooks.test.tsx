@@ -115,9 +115,16 @@ describe("the webhooks page", () => {
     await click(host.querySelector('input[type="checkbox"]'));
     await click(button(host, "Make the webhook"));
     expect(host.textContent).toContain(SECRET);
+    // Another one made: the first's secret is gone, the second's is shown.
+    await type(host.querySelector("#hook-name"), "Second");
+    await type(host.querySelector("#hook-url"), "https://example.com/second");
+    await click(host.querySelector('input[type="checkbox"]'));
+    await click(button(host, "Make the webhook"));
+    expect(host.textContent).toContain("whsec_second");
+    expect(host.textContent).not.toContain(SECRET);
     await click(host.querySelector('button[aria-label="Delete Zapier"]'));
     expect(state.confirms[0]).toContain("Delete Zapier");
-    expect(host.textContent).not.toContain(SECRET);
+    expect(host.textContent).not.toContain("whsec_second");
     await close();
   });
 
