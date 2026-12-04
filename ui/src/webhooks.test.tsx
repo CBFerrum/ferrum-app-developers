@@ -179,12 +179,16 @@ describe("the webhooks page", () => {
     expect(o.host.textContent).not.toContain("Everyone's");
     await o.close();
     state.person = { ...state.person, admin: true };
-    answers["/api/webhooks"] = { webhooks: [hook("w1", "Zapier"), hook("w3", "Theirs", { owner: "u2" })] };
+    answers["/api/webhooks"] = { webhooks: [hook("w1", "Zapier"), hook("w3", "Theirs", { owner: "u2" }), hook("w4", "Gone", { owner: "u9" }), hook("w5", "Synced", { owner: null, app: "erp" })] };
+    answers["/api/users"] = { users: [{ id: "u1", full_name: "Ana", email: "ana@example.test" }, { id: "u2", full_name: "Bo Lee", email: "bo@example.test" }] };
     o = await open("/webhooks");
     expect(o.host.textContent).toContain("Everyone's");
     expect(asked.filter((a) => a.path.includes("all=1"))).toHaveLength(0);
     await click(o.host.querySelector('input[type="checkbox"]'));
     expect(asked.some((a) => a.path === "/api/webhooks?all=1")).toBe(true);
+    // The owners by name: you, a member by their name, someone the directory does not list, an app by its name.
+    const owners = (name: string) => [...o.host.querySelectorAll("tbody tr")].find((r) => r.textContent?.includes(name))?.querySelectorAll("td")[7]?.textContent?.replace(/[\u2066-\u2069\u200e\u200f]/g, "");
+    expect([owners("Zapier"), owners("Theirs"), owners("Gone"), owners("Synced")]).toEqual(["You", "Bo Lee", "Someone else", "erp"]);
     await o.close();
   });
 

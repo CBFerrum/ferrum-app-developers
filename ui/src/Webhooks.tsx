@@ -56,6 +56,16 @@ export function Webhooks() {
   const [everyone, setEveryone] = useState(false);
   const all = admin && everyone;
   const list = useQuery({ queryKey: ["webhooks", all], queryFn: ({ signal }) => api.get<{ webhooks: Webhook[] }>("/api/webhooks", all ? { all: 1 } : undefined, signal) });
+  // Who the owners are, by name, when everyone's are listed (the members' directory: only members read it, so a refusal or an
+  // unknown id leaves "Someone else").
+  const people = useQuery({
+    queryKey: ["people"],
+    queryFn: ({ signal }) => api.get<{ users: { id: string; full_name: string }[] }>("/api/users", undefined, signal),
+    enabled: all,
+    staleTime: 5 * 60_000,
+    retry: false,
+  });
+  const ownerName = (w: Webhook) => (w.app ? isolate(w.app) : w.owner === me?.id ? t("You") : (people.data?.users.find((u) => u.id === w.owner)?.full_name ?? t("Someone else")));
   const [making, setMaking] = useState(false);
   const [looking, setLooking] = useState<Webhook | null>(null);
   // The signing secret of the webhook just made: in this page's state and nowhere else (not the query cache, the address,
@@ -124,7 +134,7 @@ export function Webhooks() {
                   <td>{w.pending}</td>
                   <td>{w.dead ? <Badge tone="red">{w.dead}</Badge> : 0}</td>
                   <td className="nowrap">{isolate(formatDateTime(w.created_at))}</td>
-                  {all && <td>{w.app ? isolate(w.app) : w.owner === me?.id ? t("You") : isolate(w.owner ?? "")}</td>}
+                  {all && <td>{ownerName(w)}</td>}
                   <td className="nowrap">
                     <Button size="sm" onClick={() => setLooking(looking?.id === w.id ? null : w)} aria-expanded={looking?.id === w.id} aria-label={t("Deliveries of {name}", { name: w.name })}>
                       {t("Deliveries")}

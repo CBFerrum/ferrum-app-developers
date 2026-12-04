@@ -69,6 +69,7 @@
   "Sending runs it for real, as you: it is not a test.": "الإرسال يشغّله فعلًا باسمك: ليس تجربة.",
   "Sent again": "أُرسل مرة أخرى",
   "Skipped": "تم تخطيه",
+  "Someone else": "شخص آخر",
   "Takes a JSON body: the record's fields.": "يأخذ جسم JSON: حقول السجل.",
   "The REST API": "واجهة REST API",
   "The answer, as you would get it:": "الإجابة، كما ستحصل عليها:",

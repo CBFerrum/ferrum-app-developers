@@ -69,6 +69,7 @@
   "Sending runs it for real, as you: it is not a test.": "भेजने पर यह आपकी ओर से सच में चलता है: यह परीक्षण नहीं है।",
   "Sent again": "फिर से भेजा गया",
   "Skipped": "छोड़ा गया",
+  "Someone else": "कोई और",
   "Takes a JSON body: the record's fields.": "JSON बॉडी लेता है: रिकॉर्ड के फ़ील्ड।",
   "The REST API": "REST API",
   "The answer, as you would get it:": "उत्तर, जैसा आपको मिलेगा:",
