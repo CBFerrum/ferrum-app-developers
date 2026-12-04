@@ -44,7 +44,7 @@ The Developer Hub is where someone who writes code against a workspace begins. I
 | 🔗 Depends on | Ferrum `>=0.4.0, <0.5` |
 | 🤝 Works with | Every app: it documents whatever records the workspace has |
 | 🌍 Languages | English, Arabic and Hindi (translated by a model, to be reviewed by native speakers) |
-| 🧪 Tests | 3 Rust tests (one against a real PostgreSQL), 52 interface tests (most mount the real route table) |
+| 🧪 Tests | 3 Rust tests (one against a real PostgreSQL), 53 interface tests (most mount the real route table) |
 | 📄 Licence | AGPL-3.0-only |
 
 ## 📸 Screenshots

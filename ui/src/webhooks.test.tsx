@@ -128,6 +128,24 @@ describe("the webhooks page", () => {
     await close();
   });
 
+  it("a refused create takes the first webhook's secret from the page", async () => {
+    let n = 0;
+    answers["/api/webhooks"] = (method: string) => (method === "POST" ? (++n === 1 ? json(201, { id: "w1", secret: SECRET }) : json(422, { error: "validation_failed", message: "no" })) : { webhooks: [] });
+    const { host, close } = await open("/webhooks");
+    await click(button(host, "A new webhook"));
+    const fill = async (name: string) => {
+      await type(host.querySelector("#hook-name"), name);
+      await type(host.querySelector("#hook-url"), "https://example.com/orders");
+      await click(host.querySelector('input[type="checkbox"]'));
+      await click(button(host, "Make the webhook"));
+    };
+    await fill("First");
+    expect(host.textContent).toContain(SECRET);
+    await fill("Second");
+    expect(host.textContent).not.toContain(SECRET);
+    await close();
+  });
+
   it("a failed create is not sent twice", async () => {
     answers["/api/webhooks"] = (method: string) => (method === "POST" ? json(503, { error: "unavailable", message: "try later" }) : { webhooks: [] });
     const { host, close } = await open("/webhooks");
