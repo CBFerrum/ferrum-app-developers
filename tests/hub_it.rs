@@ -73,7 +73,9 @@ async fn scenario() {
     sqlx::raw_sql("drop table scan_probe").execute(&db_pool(&k)).await.unwrap();
 
     // ── revoked, it stops at once ──
-    k.revoke_api_key(&admin, key_id).await.unwrap();
+    // Revoking is a person's at a screen (BD-85): the suite's person is made one the way the server makes it for a cookie.
+    let at = ferrum_testkit::at_screen(&k, &admin).await;
+    k.revoke_api_key(&at, key_id).await.unwrap();
     assert!(k.verify_api_key(&key).await.is_err());
 
     // ── a record gives the topics the Events page names ──
@@ -85,11 +87,14 @@ async fn scenario() {
     tx.commit().await.unwrap();
     assert_eq!(topics, ["Customer.created", "Customer.updated", "Customer.deleted"]);
 
-    // ── and the platform's own list of a record's topics is the Events page's (ui/src/openapi.ts topics) ──
-    let mut listed: Vec<String> =
-        k.events(&admin).iter().filter(|e| e["entity"] == "Customer").filter_map(|e| e["topic"].as_str().map(str::to_string)).collect();
-    listed.sort();
-    assert_eq!(listed, ["Customer.created", "Customer.deleted", "Customer.opened", "Customer.updated"]);
+    // ── the platform's topics name the record's events (the list the Events and Webhooks pages read) ──
+    let listed = k.webhook_topics(&admin);
+    let mut customer: Vec<(String, bool)> =
+        listed.iter().filter(|t| t["entity"] == "Customer").map(|t| (t["topic"].as_str().unwrap().to_string(), t["subscribable"] == true)).collect();
+    customer.sort();
+    for topic in ["Customer.created", "Customer.updated", "Customer.deleted", "Customer.opened", "Customer.*"] {
+        assert!(customer.contains(&(topic.to_string(), true)), "{topic} is a topic a person may subscribe to: {customer:?}");
+    }
 }
 
 fn db_pool(k: &Kernel) -> sqlx::PgPool {

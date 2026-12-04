@@ -5,6 +5,7 @@ import { Link, Outlet, type RouteObject, useRouteError } from "react-router";
 import { shell, t } from "@ferrum/client";
 import { FormSkeleton, StatePanel } from "@ferrum/kit";
 import { Events, Keys, Overview, Reference } from "./Hub";
+import { Webhooks } from "./Webhooks";
 
 function Frame() {
   useEffect(() => shell().ready(), []);
@@ -37,6 +38,7 @@ export const routes: RouteObject[] = [
       { index: true, element: <Overview /> },
       { path: "reference", element: <Reference /> },
       { path: "events", element: <Events /> },
+      { path: "webhooks", element: <Webhooks /> },
       { path: "keys", element: <Keys /> },
       { path: "*", element: <NotFound /> },
     ],

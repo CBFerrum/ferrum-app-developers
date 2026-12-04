@@ -77,6 +77,19 @@ describe("the agents card", () => {
     expect(o.host.textContent).not.toContain("its own identity");
     await o.close();
   });
+  it("the agents card links to your agents when agents are open", async () => {
+    answers["/api/meta"] = { entities: [], agents: { open: true } };
+    const { host, close } = await open("/");
+    const link = [...host.querySelectorAll("a")].find((a) => a.textContent === "Your agents");
+    expect(link?.getAttribute("href")).toBe("/account/agents");
+    await close();
+  });
+  it("no link while agents are not open", async () => {
+    answers["/api/meta"] = { entities: [], agents: { open: false } };
+    const { host, close } = await open("/");
+    expect([...host.querySelectorAll("a")].some((a) => a.textContent === "Your agents")).toBe(false);
+    await close();
+  });
   it("says it too when the platform says nothing of agents", async () => {
     answers["/api/meta"] = { entities: [] };
     const { host, close } = await open("/");

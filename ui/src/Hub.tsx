@@ -7,15 +7,16 @@ import { useId, useMemo, useState, type FormEvent, type ReactNode } from "react"
 import { NavLink, useLocation, useNavigate, useSearchParams } from "react-router";
 import { ApiError, api, bootstrap, errorMessage, formatDateTime, newKey, request, t, isolate } from "@ferrum/client";
 import { Badge, Button, confirmDialog, Field, ListSkeleton, StatePanel, TableSkeleton, TabPanel, Tabs, toast, placed } from "@ferrum/kit";
-import { operations, requestPath, search, topics, type Operation } from "./openapi";
+import { operations, requestPath, search, type Operation } from "./openapi";
 import { networksOf, recordsScope, scopeGrants, VERBS, type Grants } from "./keys";
 import { LANGS, sample, sampleRequest, skeleton, type Lang } from "./samples";
 
-// The hub's four pages, as the kit's tabs: the address is the tab, so a page can be linked to and reloaded.
+// The hub's five pages, as the kit's tabs: the address is the tab, so a page can be linked to and reloaded.
 const PAGES = [
   { id: "/", label: () => t("Overview") },
   { id: "/reference", label: () => t("API reference") },
   { id: "/events", label: () => t("Events") },
+  { id: "/webhooks", label: () => t("Webhooks") },
   { id: "/keys", label: () => t("Your keys") },
 ];
 
@@ -40,7 +41,7 @@ export function Page({ sub, children }: { sub?: ReactNode; children: ReactNode }
 }
 
 // A failed read said why: refused (403) is not shown as an error, no connection (0) is offline.
-function Failed({ error, onRetry }: { error: unknown; onRetry: () => void }) {
+export function Failed({ error, onRetry }: { error: unknown; onRetry: () => void }) {
   const status = error instanceof ApiError ? error.status : -1;
   return <StatePanel kind={status === 403 ? "denied" : status === 0 ? "offline" : "failed"} error={error} onRetry={onRetry} />;
 }
@@ -54,12 +55,12 @@ function Card({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
-function Code({ children }: { children: string }) {
+export function Code({ children }: { children: string }) {
   return <code className="mono hub-code">{isolate(children)}</code>;
 }
 
 // A sample to copy: a calm mono block, reachable by keyboard when it scrolls, with its copy button.
-function CodeBlock({ text }: { text: string }) {
+export function CodeBlock({ text }: { text: string }) {
   const copy = () => void navigator.clipboard?.writeText(text).then(() => toast(t("Copied")), () => toast(t("Select it and copy it"), "error"));
   return (
     <div className="hub-code-block">
@@ -119,6 +120,7 @@ export function Overview() {
               </p>
               <p className="muted">{t("An agent is its own identity, not you: it signs in with its own key or the consent you give an assistant, acts with the rights you give it and never more than yours, and you can pause or revoke it.")}</p>
               <p className="muted">{t("If you may not make agents, your workspace's administrators connect them.")}</p>
+              <a href="/account/agents">{t("Your agents")}</a>
             </>
           ) : (
             <p>{t("Agents are not open in this workspace yet. When they are, the Model Context Protocol is at")} <Code>{t("{origin}/mcp", { origin })}</Code>.</p>
@@ -404,43 +406,83 @@ interface EntityMeta {
   submittable?: boolean;
 }
 
+/** A topic as the platform lists it (`GET /api/webhooks/topics`): a record's events, `Entity.*`, and the events packages give. */
+interface TopicRow {
+  topic: string;
+  entity: string;
+  label: string;
+  subscribable: boolean;
+}
+
 export function Events() {
-  const meta = useQuery({ queryKey: ["meta-index"], queryFn: ({ signal }) => api.get<{ entities: EntityMeta[] }>("/api/meta", undefined, signal) });
+  const topics = useQuery({ queryKey: ["webhook-topics"], queryFn: ({ signal }) => api.get<{ topics: TopicRow[] }>("/api/webhooks/topics", undefined, signal) });
   const [q, setQ] = useState("");
-  const entities = (meta.data?.entities ?? []).filter((e) => e.kind !== "child" && `${e.name} ${e.label}`.toLowerCase().includes(q.toLowerCase()));
+  const [sampleOf, setSampleOf] = useState<string | null>(null);
+  const rows = (topics.data?.topics ?? []).filter((x) => `${x.topic} ${x.label}`.toLowerCase().includes(q.toLowerCase()));
   return (
     <Page>
       <p className="muted">
         {t("A webhook or a service app names the topics it hears of:")} <span className="mono">{t("Entity.event")}</span>, {placed(t("{p1} or {p2}. A webhook's delivery carries the record; a service app's names it, and the app reads it with its key."), { p1: <span className="mono">{t("Entity.*")}</span>, p2: <span className="mono">*</span> })}
       </p>
       <CodeBlock text={`{"entity": "Customer", "id": "…", "event": "created", "actor": "…", "doc": {…}}`} />
-      <p className="muted">{placed(t("A record with a workflow also gives {topic} when it moves from one state to another."), { topic: <Code>Entity.transitioned</Code> })}</p>
-      <input className="input hub-search" type="search" placeholder={t("Find a record type")} aria-label={t("Find a record type")} value={q} onChange={(e) => setQ(e.target.value)} />
-      {meta.isPending ? (
-        <TableSkeleton columns={2} />
-      ) : meta.isError ? (
-        <Failed error={meta.error} onRetry={() => void meta.refetch()} />
+      <input className="input hub-search" type="search" placeholder={t("Find a topic")} aria-label={t("Find a topic")} value={q} onChange={(e) => setQ(e.target.value)} />
+      {topics.isPending ? (
+        <TableSkeleton columns={3} />
+      ) : topics.isError ? (
+        <Failed error={topics.error} onRetry={() => void topics.refetch()} />
+      ) : !rows.length ? (
+        <StatePanel kind="no-matches" title={t("Nothing matches")} onClear={() => setQ("")} clearLabel={t("Clear the search")} />
       ) : (
         <div className="table-wrap card" role="region" aria-label={t("Events")} tabIndex={0}>
-        <table className="table">
-          <thead>
-            <tr>
-              <th>{t("Records")}</th>
-              <th>{t("Topics")}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {entities.map((e) => (
-              <tr key={e.name}>
-                <td>{isolate(e.label)}</td>
-                <td className="mono">{isolate(topics(e.name, !!e.submittable).join("  "))}</td>
+          <table className="table">
+            <thead>
+              <tr>
+                <th>{t("Topics")}</th>
+                <th>{t("What")}</th>
+                <th>{t("Who hears it")}</th>
+                <th aria-label={t("Sample")} />
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {rows.map((x) => (
+                <tr key={x.topic}>
+                  <td className="mono">{isolate(x.topic)}</td>
+                  <td>{isolate(x.label)}</td>
+                  <td>{x.subscribable ? t("can be subscribed to") : t("told to apps and automations")}</td>
+                  <td>
+                    {x.subscribable && (
+                      <Button size="sm" onClick={() => setSampleOf(sampleOf === x.topic ? null : x.topic)} aria-expanded={sampleOf === x.topic} aria-label={t("Sample of {topic}", { topic: x.topic })}>
+                        {t("Sample")}
+                      </Button>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </div>
       )}
+      {sampleOf && <Sample topic={sampleOf} />}
     </Page>
+  );
+}
+
+/** What a delivery of `topic` looks like, from the newest records of its kind the person may read. */
+function Sample({ topic }: { topic: string }) {
+  const sample = useQuery({ queryKey: ["webhook-sample", topic], queryFn: ({ signal }) => api.get<{ samples: unknown[] }>("/api/webhooks/sample", { topic }, signal) });
+  return (
+    <section className="card card-pad stack" aria-label={t("Sample of {topic}", { topic })}>
+      <h2 className="mono">{isolate(topic)}</h2>
+      {sample.isPending ? (
+        <ListSkeleton />
+      ) : sample.isError ? (
+        <Failed error={sample.error} onRetry={() => void sample.refetch()} />
+      ) : !sample.data.samples.length ? (
+        <p className="muted">{t("No record of this kind you may read yet.")}</p>
+      ) : (
+        <CodeBlock text={JSON.stringify(sample.data.samples, null, 2)} />
+      )}
+    </section>
   );
 }
 
